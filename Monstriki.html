@@ -115,9 +115,18 @@ body.host { overflow:hidden; }
 .res-row .nm small { display:block; color:var(--muted); font-size:16px; font-weight:500; }
 .res-row .plus { color:var(--green); min-width:110px; text-align:right; }
 .res-row .steps { color:var(--accent); min-width:120px; text-align:right; }
+/* много игроков — две колонки и компактные строки, чтобы все поместились без прокрутки */
+.res-list.many { display:grid; grid-template-columns:1fr 1fr; width:min(1560px,100%); gap:10px 18px; align-content:start; overflow:visible; flex:none; }
+.res-list.many .res-row { font-size:22px; padding:4px 14px; gap:12px; }
+.res-list.many .res-row svg { width:48px; height:48px; }
+.res-list.many .res-row .place { width:44px; font-size:28px; } .res-list.many .res-row .plus, .res-list.many .res-row .steps { min-width:84px; }
+.res-list.many .res-row .nm small { font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.res-list.lots .res-row { font-size:19px; padding:2px 12px; } .res-list.lots .res-row svg { width:40px; height:40px; }
+#h-results:has(.res-list.many) { padding-bottom:150px; gap:12px; }
 
 /* map */
-#h-map { display:grid; grid-template-columns:1fr 340px; gap:20px; padding:20px 24px; }
+#h-map { display:grid; grid-template-columns:1fr 340px; grid-template-rows:minmax(0,1fr) auto; gap:14px 20px; padding:20px 24px 14px; }
+.track { grid-column:1 / -1; width:100%; display:block; border-radius:18px; background:rgba(12,6,30,.82); box-shadow:0 6px 24px rgba(0,0,0,.35); }
 .map-head { position:absolute; top:18px; left:30px; font-size:34px; z-index:3; }
 .board { position:relative; border-radius:28px; background:rgba(0,0,0,.18); overflow:hidden; }
 .board svg.path { position:absolute; inset:0; width:100%; height:100%; }
@@ -488,6 +497,7 @@ body.phone { overflow-x:hidden; }
 .announcer { position:fixed; left:18px; bottom:18px; z-index:60; display:flex; align-items:flex-end; gap:10px; pointer-events:none; opacity:0; transform:translateY(30px); transition:all .35s; max-width:40vw; }
 body.host:has(#h-lobby:not(.hidden)) .announcer { left:calc(clamp(280px,25vw,420px) + 60px); bottom:110px; }
 body.host:has(#h-final:not(.hidden)) .announcer { bottom:auto; top:18px; }
+body.host:has(#h-map:not(.hidden)) .announcer { bottom:auto; top:200px; left:40px; }
 .announcer.show { opacity:1; transform:none; }
 .an-mon { position:relative; flex:none; }
 .announcer.talk .an-mon svg { animation:jump .6s ease infinite; }
@@ -495,6 +505,7 @@ body.host:has(#h-final:not(.hidden)) .announcer { bottom:auto; top:18px; }
 .an-bub { background:#fff; color:#1a1033; font-weight:800; font-size:20px; line-height:1.3; padding:14px 18px; border-radius:22px 22px 22px 4px; box-shadow:0 8px 30px rgba(0,0,0,.4); margin-bottom:40px; }
 .audio-btns { display:inline-flex; gap:6px; }
 .btn.off { opacity:.4; text-decoration:line-through; }
+#board .power-log { position:absolute; bottom:62px; top:auto; right:14px; width:min(640px,62%); font-size:.9em; z-index:6; }
 .power-log.cancel { border-color:#ff6b6b; box-shadow:0 0 40px rgba(255,80,80,.5); }
 .power-log.cancel .pl-h { color:#ff9b9b; }
 
@@ -909,10 +920,13 @@ body:has(.code-badge:not(.hidden)) .map-head { padding-left: 250px; }
 /* 📱 телефоны: лёгкие эффекты (iPhone тормозит от размытий), без случайных выделений и масштабирования */
 body.is-phone #bg i { display:none !important; }
 body.is-phone *, body.is-phone *::before, body.is-phone *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-body.is-phone { overscroll-behavior: none; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+html:has(body.is-phone) { touch-action: pan-x pan-y; }
+body.is-phone { overscroll-behavior: none; touch-action: pan-x pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 body.is-phone input, body.is-phone textarea { -webkit-user-select: text; user-select: text; }
 body.is-phone .tk-turn, body.is-phone .tk-q, body.is-phone .bk-m, body.is-phone .ir-p { box-shadow: none; }
 .fs-hint { font-size: 13px; color: var(--muted); text-align:center; margin-top: 10px; }
+.pw-box.prank { margin-top:10px; background:linear-gradient(135deg,rgba(255,93,143,.22),rgba(131,56,236,.22)); border:2px dashed rgba(255,255,255,.3); }
+.pr-use { background:linear-gradient(135deg,#ff5d8f,#8338ec); color:#fff; }
 .pw-feed { font-size: 14px; padding: 6px 10px; margin: 4px 0; border-radius: 10px; background: rgba(255,210,60,.12); } .pw-feed.off { opacity: .45; text-decoration: line-through; }
 </style>
 </head>
@@ -990,6 +1004,7 @@ body.is-phone .tk-turn, body.is-phone .tk-q, body.is-phone .bk-m, body.is-phone 
   <div id="h-map" class="screen hidden">
     <div class="board" id="board"></div>
     <div class="standings" id="standings"></div>
+    <canvas class="track" id="track"></canvas>
   </div>
 
   <div id="h-final" class="screen hidden"></div>
@@ -1521,14 +1536,14 @@ const Voice = (() => {
   function pick(key) {
     const adult = typeof ADULT !== 'undefined' && ADULT.on;
     // 🔞 злые сочетания
-    if (adult && typeof LINES18_MIX !== 'undefined' && Math.random() < .3) { const s = mixPick(LINES18_MIX, key, '18'); if (s) return s; }
+    if (adult && typeof LINES18_MIX !== 'undefined' && Math.random() < .35) { const s = mixPick(LINES18_MIX, key, '18'); if (s) return s; }
     // конструктор «вступление + добивка» — сотни вариантов
-    if (typeof LINES_MIX !== 'undefined' && Math.random() < (adult ? .35 : .5)) { const s = mixPick(LINES_MIX, key, 'm'); if (s) return s; }
+    if (typeof LINES_MIX !== 'undefined' && Math.random() < (adult ? .12 : .5)) { const s = mixPick(LINES_MIX, key, 'm'); if (s) return s; }
     let lines = (LINES[lang] || LINES.en)[key], id = lang + ':' + key;
     if (!lines?.length) { const s = mixPick(LINES_MIX, key, 'm'); if (s) return s; }
     // 🔞 злой ведущий: взрослые реплики звучат чаще обычных
     const L18 = typeof ADULT !== 'undefined' && ADULT.on ? (LINES18[lang] || LINES18.en)?.[key] : null;
-    if (L18?.length && (!lines?.length || Math.random() < .6)) { lines = L18; id = '18:' + id; }
+    if (L18?.length && (!lines?.length || Math.random() < .92)) { lines = L18; id = '18:' + id; }
     if (!lines?.length) return null;
     let b = bags[id];
     if (!b || !b.length) { b = bags[id] = shuffle(lines.map((_, i) => i)); if (b.length > 1 && b[b.length - 1] === bags[id + ':last']) b.unshift(b.pop()); }
@@ -1730,9 +1745,9 @@ const THEME_NAME = {
 /* =====================================================================
    ЖЁСТЧЕ САРКАЗМ + тексты кнопки «Готов»
    ===================================================================== */
-Object.assign(T.uk, { otLabel: 'ОВЕРТАЙМ №{n}', pwAutoShield: 'Твій власний щит спрацює сам. А другий можна повісити на будь-кого 🛡️', iosHint: '📲 Порада для iPhone: «Поділитися» → «На екран Додому» — гра відкриється на весь екран без адресного рядка', adultLbl: 'Режим 18+', adultDesc: 'Ведучий жорсткіший, чорний гумор, пікантні питання й завдання', adultOnBtn: 'Увімкнено', adultOffBtn: 'Вимкнено', modeTitle: 'Як гратимемо?', modeLbl: 'Режим:', modeN: '{n} ігор', mode_smart: 'Для розумників', modeD_smart: 'Вікторини, логіка, судоку, сапер — напружуємо мізки', mode_fun: 'Посміятися', modeD_fun: 'Малюємо, вигадуємо, брешемо й ржемо', mode_beer: 'Під пивко', modeD_beer: 'Просто, швидко, весело — думати не обов’язково', mode_all: 'Усе разом', modeD_all: 'Усі ігри впереміш', cbRoom: 'Код кімнати', cbBack: 'Вилетів? Скануй або введи код', skip: '⏭ Пропустити', pwSkipped: 'Пропущено. Дивись на екран 👀', pwNoUses: 'Здібність уже витрачена', pwPassive: 'Твоя здібність працює пасивно — нічого натискати не треба 😎', youAt: 'ти на {p}', send: 'Надіслати ➤', micAsk: '🎤 Дозволь мікрофон і датчики — знадобляться в іграх!', readyBtn: '✅ Я готовий!', readyWait: 'Готово! Чекаємо інших… {n}/{m}', readyCount: 'Готові: {n} з {m}', allReady: 'Усі готові! Поїхали…' });
-Object.assign(T.ru, { otLabel: 'ОВЕРТАЙМ №{n}', pwAutoShield: 'Твой собственный щит сработает сам. А второй можно повесить на кого угодно 🛡️', iosHint: '📲 Совет для iPhone: «Поделиться» → «На экран Домой» — игра откроется на весь экран без адресной строки', adultLbl: 'Режим 18+', adultDesc: 'Ведущий жёстче, чёрный юмор, пикантные вопросы и задания', adultOnBtn: 'Включено', adultOffBtn: 'Выключено', modeTitle: 'Как будем играть?', modeLbl: 'Режим:', modeN: '{n} игр', mode_smart: 'Для умников', modeD_smart: 'Викторины, логика, судоку, сапёр — напрягаем мозги', mode_fun: 'Посмеяться', modeD_fun: 'Рисуем, придумываем, врём и ржём', mode_beer: 'Под пивко', modeD_beer: 'Просто, быстро, весело — думать не обязательно', mode_all: 'Всё вместе', modeD_all: 'Все игры вперемешку', cbRoom: 'Код комнаты', cbBack: 'Вылетел? Сканируй или введи код', skip: '⏭ Пропустить', pwSkipped: 'Пропущено. Смотри на экран 👀', pwNoUses: 'Способность уже потрачена', pwPassive: 'Твоя способность работает пассивно — ничего нажимать не нужно 😎', youAt: 'ты на {p}', send: 'Отправить ➤', micAsk: '🎤 Разреши микрофон и датчики — пригодятся в играх!', readyBtn: '✅ Я готов!', readyWait: 'Готово! Ждём остальных… {n}/{m}', readyCount: 'Готовы: {n} из {m}', allReady: 'Все готовы! Поехали…' });
-Object.assign(T.en, { otLabel: 'OVERTIME #{n}', pwAutoShield: 'Your own shield works by itself. The second one you can hang on anyone 🛡️', iosHint: '📲 iPhone tip: Share → “Add to Home Screen” — the game opens full screen with no address bar', adultLbl: '18+ mode', adultDesc: 'Meaner host, dark humour, spicy questions and tasks', adultOnBtn: 'On', adultOffBtn: 'Off', modeTitle: 'How do we play?', modeLbl: 'Mode:', modeN: '{n} games', mode_smart: 'Brainiacs', modeD_smart: 'Quizzes, logic, sudoku, minesweeper — brains on', mode_fun: 'Just for laughs', modeD_fun: 'Draw, make stuff up, lie and laugh', mode_beer: 'Beer & chill', modeD_beer: 'Simple, fast, fun — no thinking required', mode_all: 'Everything', modeD_all: 'All games mixed', cbRoom: 'Room code', cbBack: 'Dropped out? Scan or enter the code', skip: '⏭ Skip', pwSkipped: 'Skipped. Watch the screen 👀', pwNoUses: 'Power already used up', pwPassive: 'Your power works passively — nothing to press 😎', youAt: 'you’re on {p}', send: 'Send ➤', micAsk: '🎤 Allow the microphone and motion sensors — some games need them!', readyBtn: '✅ I’m ready!', readyWait: 'Done! Waiting for others… {n}/{m}', readyCount: 'Ready: {n} of {m}', allReady: 'Everyone’s ready! Here we go…' });
+Object.assign(T.uk, { otLabel: 'ОВЕРТАЙМ №{n}', pwAutoShield: 'Твій власний щит спрацює сам. А другий можна повісити на будь-кого 🛡️', iosHint: '📲 Порада для iPhone: «Поділитися» → «На екран Додому» — гра відкриється на весь екран без адресного рядка', adultLbl: 'Режим 18+', adultDesc: 'Пошлий і жорсткий ведучий, дорослі вікторини, брудні малюнки й завдання. Не для дітей і не для начальства!', adultOnBtn: 'Увімкнено', adultOffBtn: 'Вимкнено', modeTitle: 'Як гратимемо?', modeLbl: 'Режим:', modeN: '{n} ігор', mode_smart: 'Для розумників', modeD_smart: 'Вікторини, логіка, судоку, сапер — напружуємо мізки', mode_fun: 'Посміятися', modeD_fun: 'Малюємо, вигадуємо, брешемо й ржемо', mode_beer: 'Під пивко', modeD_beer: 'Просто, швидко, весело — думати не обов’язково', mode_all: 'Усе разом', modeD_all: 'Усі ігри впереміш', cbRoom: 'Код кімнати', cbBack: 'Вилетів? Скануй або введи код', skip: '⏭ Пропустити', pwSkipped: 'Пропущено. Дивись на екран 👀', pwNoUses: 'Здібність уже витрачена', pwPassive: 'Твоя здібність працює пасивно — нічого натискати не треба 😎', youAt: 'ти на {p}', send: 'Надіслати ➤', micAsk: '🎤 Дозволь мікрофон і датчики — знадобляться в іграх!', readyBtn: '✅ Я готовий!', readyWait: 'Готово! Чекаємо інших… {n}/{m}', readyCount: 'Готові: {n} з {m}', allReady: 'Усі готові! Поїхали…' });
+Object.assign(T.ru, { otLabel: 'ОВЕРТАЙМ №{n}', pwAutoShield: 'Твой собственный щит сработает сам. А второй можно повесить на кого угодно 🛡️', iosHint: '📲 Совет для iPhone: «Поделиться» → «На экран Домой» — игра откроется на весь экран без адресной строки', adultLbl: 'Режим 18+', adultDesc: 'Пошлый и жёсткий ведущий, взрослые викторины, грязные рисунки и задания. Не для детей и не для начальства!', adultOnBtn: 'Включено', adultOffBtn: 'Выключено', modeTitle: 'Как будем играть?', modeLbl: 'Режим:', modeN: '{n} игр', mode_smart: 'Для умников', modeD_smart: 'Викторины, логика, судоку, сапёр — напрягаем мозги', mode_fun: 'Посмеяться', modeD_fun: 'Рисуем, придумываем, врём и ржём', mode_beer: 'Под пивко', modeD_beer: 'Просто, быстро, весело — думать не обязательно', mode_all: 'Всё вместе', modeD_all: 'Все игры вперемешку', cbRoom: 'Код комнаты', cbBack: 'Вылетел? Сканируй или введи код', skip: '⏭ Пропустить', pwSkipped: 'Пропущено. Смотри на экран 👀', pwNoUses: 'Способность уже потрачена', pwPassive: 'Твоя способность работает пассивно — ничего нажимать не нужно 😎', youAt: 'ты на {p}', send: 'Отправить ➤', micAsk: '🎤 Разреши микрофон и датчики — пригодятся в играх!', readyBtn: '✅ Я готов!', readyWait: 'Готово! Ждём остальных… {n}/{m}', readyCount: 'Готовы: {n} из {m}', allReady: 'Все готовы! Поехали…' });
+Object.assign(T.en, { otLabel: 'OVERTIME #{n}', pwAutoShield: 'Your own shield works by itself. The second one you can hang on anyone 🛡️', iosHint: '📲 iPhone tip: Share → “Add to Home Screen” — the game opens full screen with no address bar', adultLbl: '18+ mode', adultDesc: 'Filthy, savage host, adult quizzes, dirty drawings and tasks. Not for kids or the boss!', adultOnBtn: 'On', adultOffBtn: 'Off', modeTitle: 'How do we play?', modeLbl: 'Mode:', modeN: '{n} games', mode_smart: 'Brainiacs', modeD_smart: 'Quizzes, logic, sudoku, minesweeper — brains on', mode_fun: 'Just for laughs', modeD_fun: 'Draw, make stuff up, lie and laugh', mode_beer: 'Beer & chill', modeD_beer: 'Simple, fast, fun — no thinking required', mode_all: 'Everything', modeD_all: 'All games mixed', cbRoom: 'Room code', cbBack: 'Dropped out? Scan or enter the code', skip: '⏭ Skip', pwSkipped: 'Skipped. Watch the screen 👀', pwNoUses: 'Power already used up', pwPassive: 'Your power works passively — nothing to press 😎', youAt: 'you’re on {p}', send: 'Send ➤', micAsk: '🎤 Allow the microphone and motion sensors — some games need them!', readyBtn: '✅ I’m ready!', readyWait: 'Done! Waiting for others… {n}/{m}', readyCount: 'Ready: {n} of {m}', allReady: 'Everyone’s ready! Here we go…' });
 
 const LINES_HARD = {
 ru: {
@@ -1987,6 +2002,33 @@ en: {
   powerUsed: [['{a} sabotages without shame!', '{a} shows their dark side!'], ['{b}, that was brutal.', 'That’s almost illegal. Almost.', 'Good thing the kids can’t see this.']],
 },
 };
+/* =====================================================================
+   🃏 ПОДЛЯНКИ — карты, которые есть у каждого, кроме суперспособности.
+   Раздаются на первой карте и потом каждые 2 раунда (если старая уже потрачена).
+   ===================================================================== */
+const PRANKS = {
+  banana:  { e: '🍌', target: 'player' }, // −1 клетка
+  bomb:    { e: '💣', target: 'player' }, // −2 цели, −1 всем на её клетке
+  freeze:  { e: '🥶', target: 'player' }, // следующая игра — половина шагов
+  tornado: { e: '🌪️', target: 'self' },   // все в радиусе 2 клеток −1
+  mirror:  { e: '🪞', target: 'self' },   // следующая подлянка в тебя отлетит обратно (тайно)
+  swapcard:{ e: '🎭', target: 'player' }, // меняешься с целью подлянками (забираешь её карту)
+  glue:    { e: '🧴', target: 'player' }, // клей: ближайший трамплин цели не сработает, а следующий ход −1
+};
+const PRANK_IDS = Object.keys(PRANKS);
+const PRANK_TEXT = {
+  ru: { banana: ['Банан', 'Подложи банан — цель поскользнётся на 1 клетку назад.'], bomb: ['Бомба', 'Взорви цель: −2 клетки ей и −1 всем, кто стоит рядом с ней.'], freeze: ['Заморозка', 'Цель в следующей игре получит только половину шагов.'], tornado: ['Смерч', 'Все в радиусе 2 клеток от тебя отлетают на 1 назад.'], mirror: ['Зеркало', 'Тайно: следующая подлянка в тебя отлетит обратно в того, кто её кинул.'], swapcard: ['Шулер', 'Забери у цели её подлянку, а ей отдай свою пустую руку.'], glue: ['Клей', 'Цель прилипает: −1 к шагам в следующей игре, а трамплин на неё не сработает.'] },
+  uk: { banana: ['Банан', 'Підклади банан — ціль посковзнеться на 1 клітинку назад.'], bomb: ['Бомба', 'Підірви ціль: −2 клітинки їй і −1 усім, хто стоїть поруч.'], freeze: ['Заморозка', 'Ціль у наступній грі отримає лише половину кроків.'], tornado: ['Смерч', 'Усі в радіусі 2 клітинок від тебе відлітають на 1 назад.'], mirror: ['Дзеркало', 'Таємно: наступна підлянка в тебе відлетить назад у того, хто її кинув.'], swapcard: ['Шулер', 'Забери в цілі її підлянку.'], glue: ['Клей', 'Ціль прилипає: −1 до кроків у наступній грі, а трамплін на неї не спрацює.'] },
+  en: { banana: ['Banana', 'Drop a banana — the target slips back 1 cell.'], bomb: ['Bomb', 'Blow up the target: −2 cells for them and −1 for everyone standing with them.'], freeze: ['Freeze', 'The target only gets half their steps next game.'], tornado: ['Tornado', 'Everyone within 2 cells of you is blown back 1.'], mirror: ['Mirror', 'Secret: the next prank thrown at you bounces back to the thrower.'], swapcard: ['Card Shark', 'Steal the target’s prank card.'], glue: ['Glue', 'The target gets stuck: −1 step next game, and jump pads won’t work on them.'] },
+};
+const prankName = (l, k) => (PRANK_TEXT[l] || PRANK_TEXT.en)[k]?.[0] || k;
+const prankDesc = (l, k) => (PRANK_TEXT[l] || PRANK_TEXT.en)[k]?.[1] || '';
+Object.assign(T.ru, { prTitle: '🃏 Подлянка: {n}', prUse: 'Кинуть подлянку {e}', prWho: 'В кого кидаем?', prDone: 'Подлянка брошена 😈', prNew: '🃏 Новая подлянка в руке!',
+  prBanana: '🍌 {a} подложил банан {b}: −1!', prBomb: '💣 {a} взорвал {b}: −2, и соседям досталось!', prFreeze: '🥶 {a} заморозил {b}: в следующей игре половина шагов!', prTornado: '🌪️ {a} устроил смерч — всех рядом сдуло на 1 назад!', prSecret: '🃏 {a} что-то замышляет…', prMirror: '🪞 Зеркало! Подлянка отлетела обратно в {a}!', prSwap: '🎭 {a} стащил подлянку у {b}!', prGlue: '🧴 {a} приклеил {b}: −1 шаг и трамплины не работают!', prGlueHit: '🧴 {a} прилип — трамплин не сработал!' });
+Object.assign(T.uk, { prTitle: '🃏 Підлянка: {n}', prUse: 'Кинути підлянку {e}', prWho: 'В кого кидаємо?', prDone: 'Підлянку кинуто 😈', prNew: '🃏 Нова підлянка в руці!',
+  prBanana: '🍌 {a} підклав банан {b}: −1!', prBomb: '💣 {a} підірвав {b}: −2, і сусідам дісталося!', prFreeze: '🥶 {a} заморозив {b}: у наступній грі половина кроків!', prTornado: '🌪️ {a} влаштував смерч — усіх поруч здуло на 1 назад!', prSecret: '🃏 {a} щось замислює…', prMirror: '🪞 Дзеркало! Підлянка відлетіла назад у {a}!', prSwap: '🎭 {a} поцупив підлянку в {b}!', prGlue: '🧴 {a} приклеїв {b}: −1 крок і трампліни не працюють!', prGlueHit: '🧴 {a} прилип — трамплін не спрацював!' });
+Object.assign(T.en, { prTitle: '🃏 Prank: {n}', prUse: 'Throw prank {e}', prWho: 'Who gets it?', prDone: 'Prank thrown 😈', prNew: '🃏 New prank card!',
+  prBanana: '🍌 {a} dropped a banana on {b}: −1!', prBomb: '💣 {a} blew up {b}: −2, and the neighbours got hit too!', prFreeze: '🥶 {a} froze {b}: half steps next game!', prTornado: '🌪️ {a} made a tornado — everyone nearby is blown back 1!', prSecret: '🃏 {a} is plotting something…', prMirror: '🪞 Mirror! The prank bounced back to {a}!', prSwap: '🎭 {a} stole {b}’s prank card!', prGlue: '🧴 {a} glued {b}: −1 step and no jump pads!', prGlueHit: '🧴 {a} is stuck — the jump pad didn’t work!' });
 /* ---------- Встроенная база вопросов (uk | ru | en). Первый ответ — правильный. ---------- */
 const BUILTIN_QUESTIONS = [
 ["Скільки планет у Сонячній системі?|Сколько планет в Солнечной системе?|How many planets are in the Solar System?", ["8","9","7","10"]],
@@ -2388,7 +2430,7 @@ const QuizBank = (() => {
     if (typeof ADULT !== 'undefined' && ADULT.on) {
       let x = shuffle(ADULT_QUESTIONS.map((y, i) => ({ id: 'x' + i, q: pick3(y[0], lang), opts: y[1].map(a => pick3(a, lang)) })).filter(y => !used.has(y.id)));
       if (x.length < n) { for (const id of [...used]) if (id[0] === 'x') used.delete(id); x = shuffle(ADULT_QUESTIONS.map((y, i) => ({ id: 'x' + i, q: pick3(y[0], lang), opts: y[1].map(a => pick3(a, lang)) }))); }
-      const k = Math.max(1, Math.round(n / 3)); for (let i = 0; i < k && x[i]; i++) out[out.length - 1 - i] = x[i];
+      const k = Math.max(1, Math.round(n / 2)); // 🔞 половина вопросов — взрослые for (let i = 0; i < k && x[i]; i++) out[out.length - 1 - i] = x[i];
     }
     out.forEach(q => { used.add(q.id); const i = pool[lang].indexOf(q); if (i >= 0) pool[lang].splice(i, 1); });
     saveUsed();
@@ -5407,20 +5449,38 @@ const Sensors = (() => {
   }
   // 🍏 iPhone: звук разрешён только прямо в нажатии — вызывать unlock() синхронно в обработчике клика
   function unlock() { try { if (!ac || ac.state === 'closed') ac = new (AC())(); if (ac.state !== 'running') ac.resume(); const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); } catch {} }
+  let lastErr = '';
+  // 🎤 микрофон: понятная причина, если не вышло; аудио-граф подключён к выходу (иначе Safari отдаёт тишину)
   async function mic() {
-    if (!navigator.mediaDevices?.getUserMedia) return null;
-    let stream; try { stream = await navigator.mediaDevices.getUserMedia(CONS); } catch { try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return null; } }
-    try { if (!ac) ac = new (AC())(); if (ac.state !== 'running') await ac.resume(); } catch {}
-    if (!ac) { stream.getTracks().forEach(t => t.stop()); return null; }
+    lastErr = '';
+    if (window.isSecureContext === false) { lastErr = 'https'; return null; }
+    const md = navigator.mediaDevices, legacy = navigator.getUserMedia || navigator.webkitGetUserMedia;
+    const gum = md?.getUserMedia ? c => md.getUserMedia(c) : legacy ? c => new Promise((ok, no) => legacy.call(navigator, c, ok, no)) : null;
+    if (!gum) { lastErr = 'nosupport'; return null; }
+    let stream;
+    try { stream = await gum(CONS); }
+    catch (e1) { try { stream = await gum({ audio: true }); } catch (e) { const s = String((e && (e.name + ' ' + e.message)) || ''); lastErr = /NotAllowed|Permission|Security|denied/i.test(s) ? 'denied' : /NotFound|DevicesNotFound|Overconstrained/i.test(s) ? 'nodev' : 'busy'; return null; } }
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const ensure = async () => { if (!ac || ac.state === 'closed') ac = new (AC())(); if (ac.state !== 'running') { try { await Promise.race([ac.resume(), wait(600)]); } catch {} } };
+    try { await ensure(); if (ac.state !== 'running') { try { ac.close(); } catch {} ac = null; await ensure(); } } catch { ac = null; }
+    if (!ac) { stream.getTracks().forEach(t => t.stop()); lastErr = 'audio'; return null; }
     const src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
-    const buf = new Float32Array(an.fftSize);
+    const mute = ac.createGain(); mute.gain.value = 0; an.connect(mute); mute.connect(ac.destination);
+    const fb = new Float32Array(an.fftSize), bb = new Uint8Array(an.fftSize); let raw = 0;
     return {
-      level() { an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; const db = 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-8); return Math.max(0, Math.min(100, (db + 52) * 2.1)); },
-      stop() { try { src.disconnect(); } catch {} stream.getTracks().forEach(t => t.stop()); },
+      level() {
+        let s = 0;
+        if (an.getFloatTimeDomainData) { an.getFloatTimeDomainData(fb); for (let i = 0; i < fb.length; i++) s += fb[i] * fb[i]; }
+        else { an.getByteTimeDomainData(bb); for (let i = 0; i < bb.length; i++) { const v = (bb[i] - 128) / 128; s += v * v; } }
+        raw = Math.sqrt(s / an.fftSize); if (ac.state !== 'running') ac.resume?.();
+        return Math.max(0, Math.min(100, (20 * Math.log10(raw + 1e-8) + 52) * 2.1));
+      },
+      get raw() { return raw; },
+      stop() { try { src.disconnect(); an.disconnect(); mute.disconnect(); } catch {} stream.getTracks().forEach(t => t.stop()); },
     };
   }
   async function askMotion() { try { if (typeof DeviceMotionEvent?.requestPermission === 'function') motionOk = (await DeviceMotionEvent.requestPermission()) === 'granted'; } catch { motionOk = false; } return motionOk; }
-  return { ask, mic, unlock, askMotion, get motionOk() { return motionOk; }, get micOk() { return micOk; } };
+  return { get lastErr() { return lastErr; }, ask, mic, unlock, askMotion, get motionOk() { return motionOk; }, get micOk() { return micOk; } };
 })();
 
 // ✏️ рисование: общий холст для телефона и отрисовка на экране
@@ -5742,7 +5802,8 @@ Games.scream = (() => {
           root.querySelector('.scr-btn').onclick = async () => {
             Sensors.unlock(); // синхронно, пока идёт нажатие
             m = await Sensors.mic(); tapMode = !m;
-            root.innerHTML = tapMode ? `<div class="ngp"><div class="status">${esc(api.tx('tapMode'))}</div><button class="scr-tap">${esc(api.tx('tap'))}</button></div>` : `<div class="ngp"><div class="scr-live">🎤</div><div class="scr-bar"><i></i></div></div>`;
+            const why = { https: 'tapHttps', denied: 'tapDenied' }[Sensors.lastErr] || 'tapMode';
+            root.innerHTML = tapMode ? `<div class="ngp"><div class="status">${esc(api.tx(why))}</div><button class="scr-tap">${esc(api.tx('tap'))}</button></div>` : `<div class="ngp"><div class="scr-live">🎤</div><div class="scr-bar"><i></i></div></div>`;
             if (tapMode) root.querySelector('.scr-tap').addEventListener('pointerdown', e => { e.preventDefault(); tapLv = Math.min(100, tapLv + 22); });
             api.send({ t: 'ready' });
           };
@@ -5753,8 +5814,12 @@ Games.scream = (() => {
             root.querySelector('.scr-tap').addEventListener('pointerdown', e => { e.preventDefault(); tapLv = Math.min(100, tapLv + 22); });
           }
           const big = root.querySelector('.scr-live'); if (big) big.textContent = api.tx('go');
+          const t0 = Date.now(); let maxRaw = 0;
           iv = setInterval(() => {
             let v; if (m) v = m.level(); else { v = tapLv; tapLv *= .55; }
+            if (m) { maxRaw = Math.max(maxRaw, m.raw); if (Date.now() - t0 > 1300 && maxRaw < 1e-5) { // микрофон «включён», но шлёт тишину — переходим на кнопку
+              m.stop(); m = null; tapMode = true; root.innerHTML = `<div class="ngp"><div class="status">${esc(api.tx('tapSilent'))}</div><button class="scr-tap">${esc(api.tx('tap'))}</button></div>`;
+              root.querySelector('.scr-tap').addEventListener('pointerdown', e => { e.preventDefault(); tapLv = Math.min(100, tapLv + 22); }); v = 0; } }
             const bar = root.querySelector('.scr-bar i'); if (bar) bar.style.width = v + '%';
             api.send({ t: 'lv', v: Math.round(v), tap: !m });
           }, 100);
@@ -5847,6 +5912,13 @@ Games.shake = (() => {
     },
   };
 })();
+
+// 🎤 подсказки, почему нет микрофона
+(() => { const T = Games.scream.text, X = {
+  ru: { tapHttps: 'Микрофон работает только на сайте с https:// — пока жми сюда как можно быстрее!', tapDenied: 'Доступ к микрофону запрещён. Разреши его в настройках браузера для этого сайта, а пока — жми сюда как можно быстрее!', tapSilent: 'Микрофон молчит 🤐 Жми сюда как можно быстрее!' },
+  uk: { tapHttps: 'Мікрофон працює лише на сайті з https:// — поки тисни сюди якомога швидше!', tapDenied: 'Доступ до мікрофона заборонено. Дозволь його в налаштуваннях браузера для цього сайту, а поки — тисни сюди якомога швидше!', tapSilent: 'Мікрофон мовчить 🤐 Тисни сюди якомога швидше!' },
+  en: { tapHttps: 'The mic only works on an https:// site — tap here as fast as you can for now!', tapDenied: 'Microphone access is blocked. Allow it in your browser’s site settings — for now, tap here as fast as you can!', tapSilent: 'The mic is silent 🤐 Tap here as fast as you can!' },
+}; for (const l in X) Object.assign(T[l], X[l]); })();
 /* =====================================================================
    📊 СКОЛЬКО ПРОЦЕНТОВ? — вопрос на экране, каждый ставит процент ползунком.
    Кто ближе к правде — больше очков. Точное попадание и «±3%» дают бонус.
@@ -6214,6 +6286,273 @@ const WHICH_QS = [
   ['Що швидше?|Что быстрее?|Which is faster?', 'Куля|Пуля|A bullet', 'МКС|МКС|The ISS', 1],
   ['Хто вищий?|Кто выше?|Which is taller?', 'Жираф|Жираф|Giraffe', 'Двоповерховий автобус|Двухэтажный автобус|Double-decker bus', 0],
 ];
+/* =====================================================================
+   🔞 РЕЖИМ 18+, ЧАСТЬ 2: пошлый и жёсткий ведущий, взрослая викторина,
+   рисунки и задания. Включается галочкой «18+» в лобби.
+   ===================================================================== */
+const LINES18_MORE = {
+  ru: {
+    join: ['{nick} зашёл. Надеюсь, хоть сегодня в трусах.', '{nick} в игре. Мамке не говори, во что ты тут играешь.', '{nick} пришёл. Судя по походке, ночь была бурная.', 'О, {nick}! Тебя по запаху перегара узнали ещё в коридоре.', '{nick} подключился. Ставлю на то, что первым и вылетит. Как и всегда, впрочем.', '{nick} с нами. Резинки и совесть оставь у входа.', '{nick} в деле. Говорят, ты хорош в постели. Сейчас проверим, хорош ли хоть в чём-то.'],
+    start: ['Поехали! Правила простые: кто проиграл — тот пьёт, кто выиграл — тоже пьёт. Мы же не звери.', 'Начинаем! Сегодня кто-то опозорится. Надеюсь, на камеру.', 'Добро пожаловать в самую пошлую игру вашей жизни. Детей и начальство уведите.', 'Стартуем. Кто сегодня проиграет, тот завтра объясняет жене, откуда засос.', 'Игра началась. Ваши тайны, ваши бывшие и ваша печень — всё сегодня под угрозой.'],
+    intro: ['Новая игра! Сосредоточьтесь, как перед первым разом. Только в этот раз постарайтесь продержаться дольше минуты.', 'Следующая игра. Проигравший рассказывает, где у него было самое странное свидание.', 'Внимание! Эта игра длиннее, чем ваши отношения, но короче, чем ваше похмелье.', 'Играем! Руки на телефоны. Да, телефоны — это те штуки, которые вы обычно держите в туалете.', 'Сейчас будет жарко. Кто вспотел — может раздеться. Мы не против.', 'Играем дальше. Кто сольётся — тот сегодня спит на коврике.'],
+    lastGame: ['Последняя игра! Выкладывайтесь, как на последнем свидании перед свадьбой.', 'Финальная игра. Дальше только похмелье и стыд.', 'Последний шанс! Как в баре в три ночи — либо сейчас, либо домой одному.'],
+    results: ['{a} победил. Видимо, днём ты такой же активный, как ночью. Нет? Ну хоть днём.', '{b} последний. В постели, говорят, тоже. Но там хоть есть оправдание.', '{a} всех нагнул. Красиво, грубо, без прелюдий.', '{b}, это было так вяло, будто ты после пяти пива.', '{a}, ты сегодня горячее, чем переписка бухгалтерии в два ночи.', '{b}, даже твоя бывшая играла бы лучше. А она тебя бросила, между прочим.', '{a} первый. Кончил раньше всех. Здесь это комплимент.', '{b} в самой жопе таблицы. Уютно там?', 'Поздравляем {a}! Сегодня ты официально самый твёрдый игрок.', '{b}, у тебя получилось хуже, чем у пьяного стриптизёра на свадьбе тёщи.'],
+    fell: ['{names} провалился в пропасть. Глубже, чем в твоих бывших отношениях.', '{names} улетел вниз. Так быстро падает только самооценка после свидания из Тиндера.', 'Минус {names}. Спи спокойно, похмелье тебя больше не найдёт.', '{names} в пропасти. Наконец-то хоть кто-то сегодня кончил эффектно.', '{names}, ты упал. Опять. Как всегда после третьей рюмки.'],
+    allSafe: ['Никто не упал. Скучно, как секс по расписанию.', 'Все живы. Пропасть сегодня не в настроении. Голова болит.', 'Все устояли на ногах. Первый раз за вечер, между прочим.'],
+    edge: ['{nick}, ты на самом краю. Как твои шутки на корпоративе.', '{nick}, пропасть дышит тебе в затылок. Возбуждает?', '{nick}, ещё шаг назад — и ты в бездне. Как в твоей личной жизни.', '{nick}, край близко. Держись крепче. Ну, ты знаешь, как.'],
+    lead: ['{nick} впереди. Наверное, через постель. Других объяснений нет.', '{nick} лидирует и уже расстёгивает ширинку от гордости.', '{nick} первый. Остальные — догоняйте, как бывшая в соцсетях.'],
+    boost: ['{nick} подлетел на трамплине. Наконец-то у тебя что-то встало.', '{nick} взлетел! Как давление после энергетика с водкой.', 'Трамплин! {nick}, ты сейчас в ударе. Обычно ты в другом месте в ударе.'],
+    trap: ['{nick} сел на шипы. Кому-то, говорят, нравится. Тебе понравилось?', 'Шипы! {nick}, жопа в дырках, зато опыт.', '{nick} напоролся. Как на бывшую в баре.', 'Ай! {nick}, это было больно. Почти как твой стриптиз в прошлом году.'],
+    power: ['Кто-то колдует. Проверьте кошельки, телефоны и трусы.', 'Магия! Неприличная, как и всё сегодня.'],
+    cancel: ['Время отмены! Как противозачаточные, только для суперспособностей.', 'Сейчас кто-то всё отменит. Как свидание в последний момент.'],
+    final: ['{nick} победил! Остальные — раздевайтесь. Шучу. Хотя…', '{nick} чемпион! Можешь сегодня выбрать, с кем уйти домой.', '{nick} выиграл! Это был самый долгий и самый грязный акт сегодняшнего вечера.', 'Победа за {nick}! Шампанское, стриптизёров и справку для жены — победителю!'],
+    lobbyIdle: ['Ну что, начинаем или вы тут друг друга глазами раздеваете?', 'Скучно стоять. Давайте уже кого-нибудь опозорим.', 'Пока ждём — можете налить. Ведущему тоже.', 'Сколько можно ждать? Даже прелюдия у вас быстрее.'],
+    mapTurn: ['Смотрим на карту. Кто тут на дне — физически и морально.', 'Карта! Сейчас узнаем, кого жизнь сегодня поимеет.', 'Двигаемся по карте. Медленно, нежно, как вы любите.'],
+    close: ['Плотненько стоите. Ещё чуть-чуть — и это уже групповуха.', 'Все рядом, все потные. Романтика.'],
+    rescue: ['{a} спас {b}. Теперь {b} должен. Отдавать будешь натурой.', '{a} поймал {b}. Красиво. Почти как в порнофильме, только в одежде.'],
+    selfSave: ['{nick} спасся сам. Как всегда, всё сам, руками.', '{nick} выжил благодаря щиту. Защита — это важно. Запомни на будущее.'],
+    ghost: ['Мёртвые тоже играют. Как бывшие: исчезли, а всё равно лезут.', 'Призраки с нами. Ни секса, ни алкоголя — и всё равно не уходят.'],
+    slowReady: ['{names}, вы там застёгиваетесь или что? Жмите «Готов».', '{names}, вы медленнее, чем ваш бывший догадывается о намёках.', '{names}, хватит дрочить телефон, жмите кнопку!', '{names}, мы ждём вас дольше, чем девушки ждут предложения.'],
+    powerTime: ['Время суперспособностей! Сделайте друг другу гадость. Можно грязную.', 'Пора насолить ближнему. Желательно ниже пояса.', 'Суперсилы! Сейчас кто-то кого-то поимеет. Мы смотрим.'],
+    powerUsed: ['{a} поимел {b}. Без прелюдий.', '{a} сделал {b} гадость. Грязно, некрасиво, нам нравится.', '{b}, тебя только что жёстко отымел {a}. Утрись.', '{a} пристроился к {b} сзади. Метафорически. Надеюсь.'],
+    cancelUsed: ['{a} всё отменил. Обломщик уровня «у меня голова болит».', '{a} обломал {b}. Как в самый интересный момент.'],
+    overtime: ['Овертайм! До финиша никто не дошёл. Как и в постели у многих из вас.', 'Добавляем время. Удлиняем, так сказать. Вам же это нравится.'],
+    g_quiz: ['Викторина! Вопросы бывают приличные и неприличные. Угадайте, каких больше.', 'Викторина для взрослых. Если покраснел — значит, знаешь ответ.'],
+    g_draw: ['Рисуем! Сегодня темы такие, что ваша мама бы перекрестилась.', 'Рисование! Чем пошлее нарисуешь, тем быстрее угадают.'],
+    g_likely: ['Кто скорее всего… Сейчас коллектив вынесет вам грязный приговор.', 'Голосуем! Это как сплетни в курилке, только официально.'],
+    g_excuse: ['Отмазки! Тебя застукали. Объясняйся, кобель.', 'Придумайте отмазку. Ваш опыт вранья жёнам сейчас пригодится.'],
+    g_scream: ['Кто громче! Покажите, как вы стонете. В смысле кричите.', 'Кричим! Соседи решат, что тут оргия. Ну и пусть завидуют.'],
+    g_shake: ['Трясучка! Трясите телефон так, как трясли бы… ну, вы поняли.', 'Трясём! Опыт в этом деле у некоторых явно огромный.'],
+    g_spy: ['Шпион! Кто-то среди вас врёт. Впрочем, как и в каждой постели.', 'Ищем шпиона. Кто покраснеет — тот и спалился.'],
+    g_tele: ['Испорченный телефон! Начнём с приличного. Закончим, как всегда, пошлятиной.', 'Пишите, рисуйте, портите. Как ваши отношения.'],
+    g_fib: ['Ври убедительно! Ты же как-то объясняешь, где был до утра.', 'Враньё! Ваш главный талант после пьянства.'],
+    g_phrase: ['Закончи фразу. Чем грязнее, тем смешнее.', 'Фразы! Пиши как думаешь. А думаешь ты, судя по лицу, о сексе.'],
+    g_movie: ['Угадай фильм! Не тот, что ты смотришь ночью в режиме инкогнито.', 'Кино! Приличное. Для разнообразия.'],
+    g_auction: ['Аукцион! Продаём всё: очки, совесть, девственность коллег.', 'Торгуемся! Как в баре за последнюю свободную девушку.'],
+    g_rps: ['Камень-ножницы-бумага! Проигравший снимает носок. Для начала.', 'Цу-е-фа! Детская игра для взрослых извращенцев.'],
+    g_race: ['Гонка! Жмите быстро, как будто жена вернулась раньше времени.', 'Скорость! Тут быстро кончить — это хорошо.'],
+    g_memory: ['Память! Вспомните хоть что-то. Не как после вчерашнего.', 'Запоминаем! Хоть что-то в этой жизни вы должны запомнить трезвым.'],
+    g_reaction: ['Реакция! Как когда в телефоне всплыло сообщение от любовницы.', 'Ловим момент! Кто тормозит — тот и вчера тормозил.'],
+    g_math: ['Математика! Посчитайте, сколько вы выпили. Шучу, столько цифр нет.', 'Считаем! Пальцев не хватит — используйте что-нибудь ещё.'],
+    g_number: ['Угадай число! Нет, не количество бывших. Хотя близко.', 'Числа! Размер не важен. Важна точность.'],
+    g_liar: ['Найди ложь! Опыт есть у всех, кто хоть раз обещал «я только на одну».', 'Кто врёт? Ну конечно все. Ищите самую наглую ложь.'],
+    g_odd: ['Найди лишнее! Как третий на свидании.', 'Лишнее! Как вы на свадьбе бывшей.'],
+    g_count: ['Считаем! Быстрее, чем считаете деньги на такси до дома любовницы.', 'Посчитай! Без калькулятора и без совести.'],
+    g_percent: ['Сколько процентов? Меньше, чем процент трезвых в этой комнате.', 'Проценты! Сколько процентов из вас врали про возраст в Тиндере? Все.'],
+    g_price: ['Сколько стоит? Дешевле, чем ваш развод, это точно.', 'Угадываем цены! Ваша честь — бесплатно, проверено.'],
+    g_avg: ['Средний ответ! Будь как все. Средним. Как в постели.', 'Угадай среднее. Средний размер, средний стаж, средняя тоска.'],
+    g_match: ['Совпадение мыслей! Проверим, у кого одинаково грязные мысли.', 'Пишите одинаково! Ну, вы же все про одно и то же думаете.'],
+    g_who: ['Кто это написал? Сейчас ваши тайные извращения станут публичными.', 'Пишите анонимно. Мы всё равно всё про вас узнаем.'],
+    g_which: ['Что из двух? Как выбор между бывшей и текилой. Оба плохие.', 'Два варианта! Как в жизни: оба ведут к похмелью.'],
+    g_dodraw: ['Дорисуй! Начнёте с котика, закончите сами знаете чем.', 'Каждый дорисует своё. И у всех, как всегда, получится одно и то же.'],
+    g_tower: ['Башня! Держите ровно и твёрдо. Как в лучшие годы.', 'Строим высоко! У кого не стоит — тот не выиграет.'],
+    g_mines: ['Сапёр! Один неверный тык — и всё. Как с беременностью.', 'Мины! Тыкайте осторожно. Вы же умеете?'],
+    g_sudoku: ['Судоку. Самое скучное, что тут будет. Даже скучнее вашего бывшего.', 'Судоку! Цифры в клеточках. Почти как у вас в Тиндере — сплошные нули.'],
+    g_stopwatch: ['Секундомер! Продержитесь подольше. Ну хоть тут.', 'Чувство времени! Не кончайте раньше времени.'],
+    g_lottery: ['Лотерея! Как первое свидание — повезёт или нет, никто не знает.'],
+    g_vote: ['Голосуем! Демократия, как в спальне: кто сверху, тот и решает.'],
+    g_poison: ['Яд! Как шоты в три ночи. Один из них точно убьёт.'],
+  },
+  uk: {
+    join: ['{nick} зайшов. Сподіваюся, хоч сьогодні в трусах.', '{nick} у грі. Мамі не кажи, у що ти тут граєш.', '{nick} прийшов. Судячи з ходи, ніч була бурхлива.', 'О, {nick}! Тебе за запахом перегару впізнали ще в коридорі.', '{nick} з нами. Гумки й совість залиш біля входу.', '{nick} у справі. Кажуть, ти добрий у ліжку. Зараз перевіримо, чи добрий хоч у чомусь.'],
+    start: ['Поїхали! Правила прості: хто програв — той п’є, хто виграв — теж п’є. Ми ж не звірі.', 'Починаємо! Сьогодні хтось зганьбиться. Сподіваюся, на камеру.', 'Ласкаво просимо до найпошлішої гри вашого життя. Дітей і начальство виведіть.', 'Гра почалась. Ваші таємниці, ваші колишні і ваша печінка — все сьогодні під загрозою.'],
+    intro: ['Нова гра! Зосередьтеся, як перед першим разом. Тільки цього разу протримайтеся довше за хвилину.', 'Наступна гра. Хто програв — розповідає про найдивніше побачення.', 'Увага! Ця гра довша за ваші стосунки, але коротша за ваше похмілля.', 'Граємо! Руки на телефони. Так, телефони — це ті штуки, які ви зазвичай тримаєте в туалеті.', 'Зараз буде спекотно. Хто спітнів — може роздягтися. Ми не проти.'],
+    lastGame: ['Остання гра! Викладайтеся, як на останньому побаченні перед весіллям.', 'Фінальна гра. Далі тільки похмілля і сором.'],
+    results: ['{a} переміг. Мабуть, удень ти такий самий активний, як уночі. Ні? Ну хоч удень.', '{b} останній. У ліжку, кажуть, теж. Але там хоч є виправдання.', '{a} усіх нагнув. Красиво, грубо, без прелюдій.', '{b}, це було так мляво, ніби ти після п’яти пив.', '{b}, навіть твоя колишня грала б краще. А вона тебе кинула, між іншим.', '{a} перший. Кінчив раніше за всіх. Тут це комплімент.', '{b} у самій дупі таблиці. Затишно там?'],
+    fell: ['{names} провалився в прірву. Глибше, ніж у твоїх колишніх стосунках.', '{names} полетів униз. Так швидко падає тільки самооцінка після побачення з Тіндера.', '{names} у прірві. Нарешті хоч хтось сьогодні кінчив ефектно.', '{names}, ти впав. Знову. Як завжди після третьої чарки.'],
+    allSafe: ['Ніхто не впав. Нудно, як секс за розкладом.', 'Усі живі. Прірва сьогодні не в настрої. Голова болить.'],
+    edge: ['{nick}, ти на самому краю. Як твої жарти на корпоративі.', '{nick}, прірва дихає тобі в потилицю. Збуджує?', '{nick}, ще крок назад — і ти в безодні. Як у твоєму особистому житті.'],
+    lead: ['{nick} попереду. Мабуть, через ліжко. Інших пояснень нема.', '{nick} лідирує і вже розстібає ширінку від гордощів.'],
+    boost: ['{nick} злетів на трампліні. Нарешті в тебе щось встало.', 'Трамплін! {nick}, ти зараз у ударі. Зазвичай ти в іншому місці в ударі.'],
+    trap: ['{nick} сів на шипи. Комусь, кажуть, подобається. Тобі сподобалось?', 'Шипи! {nick}, дупа в дірках, зате досвід.', '{nick} напоровся. Як на колишню в барі.'],
+    power: ['Хтось чаклує. Перевірте гаманці, телефони і труси.'],
+    cancel: ['Час скасування! Як протизаплідні, тільки для суперздібностей.'],
+    final: ['{nick} переміг! Решта — роздягайтеся. Жартую. Хоча…', '{nick} чемпіон! Можеш сьогодні вибрати, з ким піти додому.', 'Перемога за {nick}! Шампанське, стриптизерів і довідку для дружини — переможцю!'],
+    lobbyIdle: ['Ну що, починаємо чи ви тут одне одного очима роздягаєте?', 'Поки чекаємо — можете налити. Ведучому теж.', 'Скільки можна чекати? Навіть прелюдія у вас швидша.'],
+    mapTurn: ['Дивимось на карту. Хто тут на дні — фізично і морально.', 'Карта! Зараз дізнаємось, кого життя сьогодні поимає.'],
+    close: ['Щільненько стоїте. Ще трохи — і це вже групівуха.'],
+    rescue: ['{a} врятував {b}. Тепер {b} винен. Віддавати будеш натурою.'],
+    selfSave: ['{nick} врятувався сам. Як завжди, все сам, руками.'],
+    ghost: ['Мертві теж грають. Як колишні: зникли, а все одно лізуть.'],
+    slowReady: ['{names}, ви там застібаєтесь чи що? Тисніть «Готовий».', '{names}, ви повільніші, ніж ваш колишній розуміє натяки.', '{names}, годі мацати телефон, тисніть кнопку!'],
+    powerTime: ['Час суперздібностей! Зробіть одне одному гидоту. Можна брудну.', 'Пора насолити ближньому. Бажано нижче пояса.'],
+    powerUsed: ['{a} поимав {b}. Без прелюдій.', '{a} зробив {b} гидоту. Брудно, некрасиво, нам подобається.', '{b}, тебе щойно жорстко відімав {a}. Утрись.'],
+    cancelUsed: ['{a} усе скасував. Обломщик рівня «у мене голова болить».'],
+    overtime: ['Овертайм! До фінішу ніхто не дійшов. Як і в ліжку в багатьох із вас.', 'Додаємо час. Подовжуємо, так би мовити. Вам же це подобається.'],
+    g_quiz: ['Вікторина! Питання бувають пристойні й непристойні. Вгадайте, яких більше.', 'Вікторина для дорослих. Якщо почервонів — значить, знаєш відповідь.'],
+    g_draw: ['Малюємо! Сьогодні теми такі, що ваша мама б перехрестилася.'],
+    g_likely: ['Хто найімовірніше… Зараз колектив винесе вам брудний вирок.'],
+    g_excuse: ['Відмазки! Тебе застукали. Пояснюйся, кобелю.'],
+    g_scream: ['Хто гучніше! Покажіть, як ви стогнете. Тобто кричите.'],
+    g_shake: ['Трясучка! Трусіть телефон так, як трусили б… ну, ви зрозуміли.'],
+    g_spy: ['Шпигун! Хтось серед вас бреше. Втім, як і в кожному ліжку.'],
+    g_who: ['Хто це написав? Зараз ваші таємні збочення стануть публічними.'],
+    g_match: ['Збіг думок! Перевіримо, в кого однаково брудні думки.'],
+    g_dodraw: ['Домалюй! Почнете з котика, закінчите самі знаєте чим.'],
+    g_tower: ['Вежа! Тримайте рівно і твердо. Як у найкращі роки.'],
+    g_percent: ['Скільки відсотків? Менше, ніж відсоток тверезих у цій кімнаті.'],
+    g_price: ['Скільки коштує? Дешевше за ваше розлучення, це точно.'],
+  },
+  en: {
+    join: ['{nick} is here. Hopefully wearing underwear this time.', '{nick} joined. Don’t tell your mum what you’re playing.', 'Oh, {nick}! We smelled the hangover from the hallway.', '{nick} is in. Leave your condoms and your conscience at the door.'],
+    start: ['Let’s go! Simple rules: the loser drinks, the winner drinks too. We’re not animals.', 'Welcome to the dirtiest game of your life. Get the kids and the boss out of the room.'],
+    intro: ['New game! Focus like it’s your first time. Just try to last longer than a minute.', 'Next game. This one lasts longer than your relationships but shorter than your hangover.', 'It’s about to get hot. If you’re sweating, feel free to undress.'],
+    results: ['{a} won. Clearly more active in the day than at night.', '{b} came last. In bed too, we hear.', '{a} bent everyone over. Rough, beautiful, no foreplay.', '{b}, even your ex would have played better. And she dumped you.', '{a} finished first. Here, that’s a compliment.'],
+    fell: ['{names} fell into the abyss. Deeper than your last relationship.', '{names} dropped faster than your self-esteem after a Tinder date.'],
+    edge: ['{nick}, you’re on the very edge. Like your office party jokes.', '{nick}, the abyss is breathing down your neck. Turned on yet?'],
+    lead: ['{nick} is leading. Probably slept their way to the top.'],
+    boost: ['{nick} flew off the jump pad. Finally something of yours went up.'],
+    trap: ['{nick} sat on the spikes. Some people are into that.'],
+    final: ['{nick} wins! Everyone else, strip. Kidding. Mostly.', '{nick} is the champion! You get to pick who you go home with.'],
+    slowReady: ['{names}, still zipping up? Press Ready.', '{names}, stop fondling your phone and press the button!'],
+    powerTime: ['Superpower time! Do something nasty to each other. Dirty is fine.', 'Time to screw over your neighbour. Preferably below the belt.'],
+    powerUsed: ['{a} just screwed {b}. No foreplay.', '{b}, you just got roughly done by {a}. Wipe yourself off.'],
+    overtime: ['Overtime! Nobody made it to the finish. Just like in bed for most of you.'],
+    g_quiz: ['Adult quiz! If you blush, you know the answer.'],
+    g_draw: ['Drawing time! Today’s topics would make your mother cross herself.'],
+    g_scream: ['Who’s loudest! Show us how you moan. I mean scream.'],
+  },
+};
+
+// 🧠 взрослая викторина: [вопрос, [верный, неверный, неверный, неверный]]
+const ADULT_QUESTIONS_2 = [
+  ['Як називається наука про поцілунки?|Как называется наука о поцелуях?|What is the science of kissing called?', ['Філематологія|Филематология|Philematology', 'Оскулогія|Оскулогия|Osculogy', 'Лабіалогія|Лабиалогия|Labialogy', 'Еротологія|Эротология|Erotology']],
+  ['Що в перекладі з латини означає слово «вагіна»?|Что в переводе с латыни означает слово «вагина»?|What does the Latin word “vagina” literally mean?', ['Піхви (для меча)|Ножны (для меча)|Sheath (for a sword)', 'Квітка|Цветок|Flower', 'Печера|Пещера|Cave', 'Ворота|Ворота|Gate']],
+  ['Від чого спочатку розробляли «Віагру»?|От чего изначально разрабатывали «Виагру»?|What was Viagra originally developed to treat?', ['Від хвороб серця (стенокардії)|От болезней сердца (стенокардии)|Heart disease (angina)', 'Від облисіння|От облысения|Baldness', 'Від депресії|От депрессии|Depression', 'Від застуди|От простуды|The common cold']],
+  ['Як називається страх оголеного тіла?|Как называется страх наготы?|What is the fear of nudity called?', ['Гімнофобія|Гимнофобия|Gymnophobia', 'Нудофобія|Нудофобия|Nudophobia', 'Дермофобія|Дермофобия|Dermophobia', 'Голофобія|Голофобия|Holophobia']],
+  ['Яка мавпа відома тим, що займається сексом для розваги й примирення?|Какая обезьяна известна тем, что занимается сексом ради удовольствия и примирения?|Which ape is famous for having sex for fun and to make peace?', ['Бонобо|Бонобо|Bonobo', 'Горила|Горилла|Gorilla', 'Орангутан|Орангутан|Orangutan', 'Гібон|Гиббон|Gibbon']],
+  ['У якої тварини найдовший пеніс відносно тіла?|У какого животного самый длинный пенис относительно тела?|Which animal has the longest penis relative to body size?', ['Морський жолудь (вусоногий рачок)|Морской жёлудь (усоногий рачок)|Barnacle', 'Синій кит|Синий кит|Blue whale', 'Кінь|Лошадь|Horse', 'Слон|Слон|Elephant']],
+  ['З якої країни походить «Камасутра»?|Из какой страны «Камасутра»?|Which country does the Kama Sutra come from?', ['Індія|Индия|India', 'Китай|Китай|China', 'Японія|Япония|Japan', 'Персія|Персия|Persia']],
+  ['Ким працював Казанова в останні роки життя?|Кем работал Казанова в последние годы жизни?|What was Casanova’s job in his final years?', ['Бібліотекарем|Библиотекарем|Librarian', 'Священиком|Священником|Priest', 'Кухарем|Поваром|Cook', 'Лікарем|Врачом|Doctor']],
+  ['З чого у XVIII столітті робили презервативи?|Из чего в XVIII веке делали презервативы?|What were condoms made of in the 18th century?', ['З кишок тварин|Из кишок животных|Animal intestines', 'З гуми|Из резины|Rubber', 'З латексу|Из латекса|Latex', 'З шовку|Из шёлка|Silk']],
+  ['У якому місті найвідоміший «квартал червоних ліхтарів»?|В каком городе самый известный «квартал красных фонарей»?|Which city has the most famous red-light district?', ['Амстердам|Амстердам|Amsterdam', 'Париж|Париж|Paris', 'Берлін|Берлин|Berlin', 'Прага|Прага|Prague']],
+  ['У якому році вийшов перший номер Playboy?|В каком году вышел первый номер Playboy?|When was the first issue of Playboy published?', ['1953|1953|1953', '1961|1961|1961', '1948|1948|1948', '1969|1969|1969']],
+  ['Яка тварина — символ журналу Playboy?|Какое животное — символ журнала Playboy?|Which animal is Playboy’s logo?', ['Кролик|Кролик|Rabbit', 'Кішка|Кошка|Cat', 'Лисиця|Лиса|Fox', 'Пантера|Пантера|Panther']],
+  ['Як звали римську богиню кохання?|Как звали римскую богиню любви?|Who was the Roman goddess of love?', ['Венера|Венера|Venus', 'Юнона|Юнона|Juno', 'Діана|Диана|Diana', 'Мінерва|Минерва|Minerva']],
+  ['Що французькою означає «ménage à trois»?|Что по-французски означает «ménage à trois»?|What does “ménage à trois” literally mean in French?', ['Господарство на трьох|Хозяйство на троих|Household of three', 'Танець утрьох|Танец втроём|Dance of three', 'Ліжко на трьох|Кровать на троих|Bed for three', 'Вечеря на трьох|Ужин на троих|Dinner for three']],
+  ['На честь кого названа «точка G»?|В честь кого названа «точка G»?|Who is the G-spot named after?', ['Лікаря Ернста Грефенберга|Врача Эрнста Грефенберга|Dr Ernst Gräfenberg', 'Богині Гери|Богини Геры|The goddess Hera', 'Слова «Gold»|Слова «Gold»|The word “gold”', 'Зигмунда Фройда|Зигмунда Фрейда|Sigmund Freud']],
+  ['Що означає англійське слово «striptease»?|Что значит английское слово «striptease»?|What do the two parts of “striptease” mean?', ['Роздягатися + дражнити|Раздеваться + дразнить|Undress + tease', 'Танцювати + пити|Танцевать + пить|Dance + drink', 'Смуга + чай|Полоса + чай|Stripe + tea', 'Шест + світло|Шест + свет|Pole + light']],
+  ['Коли в чоловіків найвищий тестостерон?|Когда у мужчин самый высокий тестостерон?|When is men’s testosterone highest?', ['Вранці|Утром|In the morning', 'Опівдні|В полдень|At noon', 'Ввечері|Вечером|In the evening', 'Опівночі|В полночь|At midnight']],
+  ['Що таке «ефект Куліджа»?|Что такое «эффект Кулиджа»?|What is the “Coolidge effect”?', ['Новий партнер підвищує потяг|Новый партнёр повышает влечение|A new partner boosts desire', 'Похмілля від холоду|Похмелье от холода|A cold hangover', 'Страх першого побачення|Страх первого свидания|Fear of first dates', 'Ревнощі до колишніх|Ревность к бывшим|Jealousy of exes']],
+  ['Скільки тривав шлюб Брітні Спірс з її другом дитинства у 2004 році?|Сколько длился брак Бритни Спирс с её другом детства в 2004 году?|How long did Britney Spears’ 2004 marriage to her childhood friend last?', ['55 годин|55 часов|55 hours', '2 тижні|2 недели|2 weeks', '3 місяці|3 месяца|3 months', '1 рік|1 год|1 year']],
+  ['Скільки дружин було в Генріха VIII?|Сколько жён было у Генриха VIII?|How many wives did Henry VIII have?', ['6|6|6', '4|4|4', '8|8|8', '3|3|3']],
+  ['Як називають весілля на 1-й рік шлюбу?|Как называют годовщину свадьбы в 1 год?|What is the traditional 1st anniversary called in Eastern Europe?', ['Ситцеве|Ситцевая|Cotton (chintz)', 'Паперове|Бумажная|Paper', 'Дерев’яне|Деревянная|Wooden', 'Олов’яне|Оловянная|Tin']],
+  ['Як англійською називають парубочу вечірку?|Как по-английски называют мальчишник?|What’s the British name for a bachelor party?', ['Stag party|Stag party|Stag party', 'Bull party|Bull party|Bull party', 'Wolf night|Wolf night|Wolf night', 'Boys club|Boys club|Boys club']],
+  ['Який напій називають «зеленою феєю»?|Какой напиток называют «зелёной феей»?|Which drink is called “the green fairy”?', ['Абсент|Абсент|Absinthe', 'Шартрез|Шартрез|Chartreuse', 'Мохіто|Мохито|Mojito', 'Тархун|Тархун|Tarragon soda']],
+  ['Як називається відкриття шампанського шаблею?|Как называется открытие шампанского саблей?|What is opening champagne with a sabre called?', ['Сабраж|Сабраж|Sabrage', 'Дуель|Дуэль|Duelling', 'Фламбе|Фламбе|Flambé', 'Брют|Брют|Brut']],
+  ['Чи є чай у коктейлі «Лонг-Айленд айс ті»?|Есть ли чай в коктейле «Лонг-Айленд айс ти»?|Is there any tea in a Long Island Iced Tea?', ['Ні, лише алкоголь і кола|Нет, только алкоголь и кола|No, just booze and cola', 'Так, чорний чай|Да, чёрный чай|Yes, black tea', 'Так, зелений чай|Да, зелёный чай|Yes, green tea', 'Так, холодний каркаде|Да, холодный каркаде|Yes, hibiscus tea']],
+  ['З чого роблять текілу?|Из чего делают текилу?|What is tequila made from?', ['З блакитної агави|Из голубой агавы|Blue agave', 'З кактуса|Из кактуса|Cactus', 'З кукурудзи|Из кукурузы|Corn', 'З цукрової тростини|Из сахарного тростника|Sugar cane']],
+  ['Чим ароматизують джин?|Чем ароматизируют джин?|What gives gin its main flavour?', ['Ялівцем|Можжевельником|Juniper', 'Анісом|Анисом|Anise', 'М’ятою|Мятой|Mint', 'Хмелем|Хмелем|Hops']],
+  ['Який коктейль — горілка з томатним соком?|Какой коктейль — водка с томатным соком?|Which cocktail is vodka and tomato juice?', ['Кривава Мері|Кровавая Мэри|Bloody Mary', 'Викрутка|Отвёртка|Screwdriver', 'Космополітен|Космополитен|Cosmopolitan', 'Б-52|Б-52|B-52']],
+  ['Яка країна п’є найбільше пива на душу населення?|Какая страна пьёт больше всего пива на душу населения?|Which country drinks the most beer per person?', ['Чехія|Чехия|Czech Republic', 'Німеччина|Германия|Germany', 'Ірландія|Ирландия|Ireland', 'Бельгія|Бельгия|Belgium']],
+  ['Як науково називається похмілля?|Как по-научному называется похмелье?|What is the scientific name for a hangover?', ['Вейсалгія|Вейсалгия|Veisalgia', 'Алкогемія|Алкогемия|Alcohemia', 'Цефалгія|Цефалгия|Cephalgia', 'Етанофобія|Этанофобия|Ethanophobia']],
+  ['Скільки келихів вина в пляшці 0,75 л?|Сколько бокалов вина в бутылке 0,75 л?|How many standard glasses are in a 750 ml bottle of wine?', ['5|5|5', '3|3|3', '8|8|8', '10|10|10']],
+  ['З чого роблять саке?|Из чего делают саке?|What is sake made from?', ['З рису|Из риса|Rice', 'З картоплі|Из картофеля|Potato', 'З ячменю|Из ячменя|Barley', 'Зі сливи|Из сливы|Plum']],
+  ['Що означає «брют» на пляшці шампанського?|Что значит «брют» на бутылке шампанского?|What does “brut” mean on a champagne label?', ['Дуже сухе|Очень сухое|Very dry', 'Дуже солодке|Очень сладкое|Very sweet', 'Рожеве|Розовое|Rosé', 'Витримане 10 років|Выдержанное 10 лет|Aged 10 years']],
+  ['Яка тварина вбиває найбільше людей у світі?|Какое животное убивает больше всего людей в мире?|Which animal kills the most humans?', ['Комар|Комар|Mosquito', 'Акула|Акула|Shark', 'Змія|Змея|Snake', 'Крокодил|Крокодил|Crocodile']],
+  ['Чим отруїли Сократа?|Чем отравили Сократа?|What poison was Socrates executed with?', ['Цикутою|Цикутой|Hemlock', 'Миш’яком|Мышьяком|Arsenic', 'Ціанідом|Цианидом|Cyanide', 'Ртуттю|Ртутью|Mercury']],
+  ['Як стратили Марію-Антуанетту?|Как казнили Марию-Антуанетту?|How was Marie Antoinette executed?', ['Гільйотиною|Гильотиной|Guillotine', 'Повішенням|Повешением|Hanging', 'Розстрілом|Расстрелом|Firing squad', 'Отрутою|Ядом|Poison']],
+  ['У якому районі Лондона діяв Джек-Різник?|В каком районе Лондона действовал Джек-Потрошитель?|In which London district did Jack the Ripper operate?', ['Вайтчепел|Уайтчепел|Whitechapel', 'Сохо|Сохо|Soho', 'Челсі|Челси|Chelsea', 'Кенсінгтон|Кенсингтон|Kensington']],
+  ['Що в перекладі з грецької означає «токоферол» (вітамін E)?|Что в переводе с греческого означает «токоферол» (витамин E)?|What does “tocopherol” (vitamin E) mean in Greek?', ['Той, що несе потомство|Несущий потомство|Bringing offspring', 'Той, що дає силу|Дающий силу|Giving strength', 'Той, що лікує шкіру|Лечащий кожу|Healing skin', 'Той, що продовжує життя|Продлевающий жизнь|Extending life']],
+  ['Скільки калорій приблизно в пляшці пива 0,5 л?|Сколько примерно калорий в бутылке пива 0,5 л?|Roughly how many calories are in a 500 ml beer?', ['Близько 200|Около 200|About 200', 'Близько 50|Около 50|About 50', 'Близько 600|Около 600|About 600', 'Близько 1000|Около 1000|About 1000']],
+  ['Який орган найбільше страждає від алкоголю?|Какой орган больше всего страдает от алкоголя?|Which organ takes the biggest hit from alcohol?', ['Печінка|Печень|Liver', 'Нирки|Почки|Kidneys', 'Легені|Лёгкие|Lungs', 'Селезінка|Селезёнка|Spleen']],
+  ['Що з цього НЕ афродизіак за легендами?|Что из этого НЕ афродизиак по легендам?|Which of these is NOT a legendary aphrodisiac?', ['Брюссельська капуста|Брюссельская капуста|Brussels sprouts', 'Устриці|Устрицы|Oysters', 'Шоколад|Шоколад|Chocolate', 'Полуниця|Клубника|Strawberries']],
+  ['Як називається свято закоханих 14 лютого?|Как называется праздник влюблённых 14 февраля?|What is the 14 February lovers’ holiday called?', ['День святого Валентина|День святого Валентина|Valentine’s Day', 'День Купідона|День Купидона|Cupid’s Day', 'День Венери|День Венеры|Venus Day', 'День Амура|День Амура|Amor Day']],
+  ['На який час майже завжди виставлені годинники в рекламі? (кажуть, схоже на усмішку… або на щось інше)|На какое время почти всегда выставлены часы в рекламе? (говорят, похоже на улыбку… или на что-то другое)|What time do watches almost always show in ads?', ['10:10|10:10|10:10', '12:00|12:00|12:00', '6:30|6:30|6:30', '3:45|3:45|3:45']],
+  ['Скільки триває середній поцілунок у кіно 1930-х (за кодексом Гейза — не довше)?|Сколько секунд мог длиться поцелуй в кино по строгому кодексу Хейса (неофициально)?|Under Hollywood’s Hays Code era, how long could an on-screen kiss unofficially last?', ['3 секунди|3 секунды|3 seconds', '30 секунд|30 секунд|30 seconds', '1 хвилина|1 минута|1 minute', '10 секунд|10 секунд|10 seconds']],
+  ['Як називається вечірка нареченої перед весіллям англійською?|Как по-английски называют девичник?|What is a bride’s pre-wedding party called in the UK?', ['Hen party|Hen party|Hen party', 'Chick night|Chick night|Chick night', 'Cat party|Cat party|Cat party', 'Swan night|Swan night|Swan night']],
+  ['Що таке «дрінк-текстинг»?|Что такое «дринк-текстинг»?|What is “drunk texting”?', ['Писати повідомлення п’яним|Писать сообщения пьяным|Texting while drunk', 'Замовляти алкоголь через смс|Заказывать алкоголь по смс|Ordering booze by text', 'Тост у чаті|Тост в чате|A toast in a group chat', 'Гра в пляшечку онлайн|Бутылочка онлайн|Online spin-the-bottle']],
+  ['Що з’являється на шиї після пристрасного поцілунку?|Что появляется на шее после страстного поцелуя?|What appears on a neck after a passionate kiss?', ['Засос|Засос|A hickey', 'Висип|Сыпь|A rash', 'Родимка|Родинка|A mole', 'Синець від краватки|Синяк от галстука|A tie bruise']],
+  ['Як називається «прогулянка ганьби» вранці після чужої квартири?|Как называют утреннюю «прогулку позора» из чужой квартиры?|What’s the morning trip home from someone else’s place called?', ['Walk of shame|Walk of shame|Walk of shame', 'Sunrise run|Sunrise run|Sunrise run', 'Hangover tour|Hangover tour|Hangover tour', 'Morning glory|Morning glory|Morning glory']],
+  ['Скільки пляшок в одному «Ієровоамі» шампанського (3 л)?|Сколько бутылок в одном «Иеровоаме» шампанского (3 л)?|How many standard bottles fit in a champagne Jeroboam (3 L)?', ['4|4|4', '2|2|2', '6|6|6', '12|12|12']],
+];
+
+// 🎨 пошлые и жёсткие задания для рисования
+const DRAW18 = [
+  'голий дід у сауні|голый дед в сауне|naked grandpa in a sauna', 'парубоча вечірка у Вегасі|мальчишник в Вегасе|stag party in Vegas', 'похмілля після корпоративу|похмелье после корпоратива|hangover after the office party',
+  'стриптизер-пожежник|стриптизёр-пожарный|stripper firefighter', 'колишня з сокирою|бывшая с топором|ex with an axe', 'засос на шиї|засос на шее|a hickey on the neck', 'наручники в спальні|наручники в спальне|handcuffs in the bedroom',
+  'стрінги на ялинці|стринги на ёлке|a thong on the Christmas tree', 'ліфчик на люстрі|лифчик на люстре|a bra on the chandelier', 'кіт дивиться, як господарі цілуються|кот смотрит, как хозяева целуются|cat watching its owners make out',
+  'труси на голові|трусы на голове|underpants on someone’s head', 'п’яний Дід Мороз|пьяный Дед Мороз|drunk Santa', 'побачення з Тіндера пішло не так|свидание из Тиндера пошло не так|a Tinder date gone wrong',
+  'баклажан і персик|баклажан и персик|an eggplant and a peach', 'танець на жердині|танец на шесте|pole dance', 'шеф голий на корпоративі|шеф голый на корпоративе|the boss naked at the office party', 'ранок у чужому ліжку|утро в чужой кровати|waking up in a stranger’s bed',
+  'прогулянка ганьби вранці|прогулка позора утром|the walk of shame', 'чоловік ховається в шафі від чоловіка|любовник прячется в шкафу|a lover hiding in the wardrobe', 'дівич-вечір і стриптизер|девичник и стриптизёр|hen party and a stripper',
+  'нудистський пляж|нудистский пляж|nudist beach', 'тещя на весіллі танцює стриптиз|тёща танцует стриптиз на свадьбе|mother-in-law striptease at the wedding', 'гарячий сантехнік|горячий сантехник|hot plumber',
+  'рибалка з пивом без штанів|рыбалка с пивом без штанов|fishing with beer and no pants', 'секс-шоп для пенсіонерів|секс-шоп для пенсионеров|sex shop for pensioners', 'дуже маленьке бікіні|очень маленькое бикини|a very tiny bikini',
+  'п’яний у таксі|пьяный в такси|drunk in a taxi', 'гра в пляшечку|игра в бутылочку|spin the bottle', 'поцілунок під омелою з начальником|поцелуй под омелой с начальником|kissing the boss under the mistletoe',
+  'чоловік у мереживній білизні|мужик в кружевном белье|a guy in lace lingerie', 'гумова жінка на дачі|резиновая женщина на даче|an inflatable doll at the cottage', 'бійка за останній шот|драка за последний шот|fight over the last shot',
+  'гарячі ванни на двох|горячая ванна на двоих|hot tub for two', 'пиво замість дружини|пиво вместо жены|beer instead of a wife', 'стриптиз у ліфті|стриптиз в лифте|striptease in a lift', 'нічний дзвінок колишній|ночной звонок бывшей|3 a.m. call to the ex',
+  'боді-арт на сідницях|боди-арт на попе|body art on a butt', 'чоловік у ванні з пінкою і свічками|мужик в ванне с пеной и свечами|a man in a bubble bath with candles', 'тату з ім’ям колишньої|тату с именем бывшей|a tattoo of the ex’s name',
+  'блювота після текіли|тошнит после текилы|throwing up after tequila', 'груди на капоті|сиськи на капоте|boobs on a car bonnet', 'голий бігун на стадіоні|голый бегун на стадионе|a streaker at a stadium', 'корпоратив, де всі в трусах|корпоратив, где все в трусах|office party in underwear',
+  'кохання в наметі|любовь в палатке|love in a tent', 'розлучення через кота|развод из-за кота|divorce over a cat', 'поліція забирає з вечірки|полиция забирает с вечеринки|police breaking up a party', 'похмільний єдиноріг|похмельный единорог|hungover unicorn',
+  'душ на двох|душ на двоих|shower for two', 'батя в стрінгах|батя в стрингах|dad in a thong', 'вагітний чоловік|беременный мужик|a pregnant man', 'кальян і пожежа|кальян и пожар|hookah and a fire',
+];
+
+// 🤝 «Назови…» для взрослых
+const MATCH18 = ['Назви місце для першого побачення|Назови место для первого свидания|Name a first-date spot', 'Назви алкогольний напій|Назови алкогольный напиток|Name an alcoholic drink', 'Що береш на парубочу вечірку?|Что берёшь на мальчишник?|Something you bring to a stag party',
+  'Назви частину тіла, яку соромно показувати|Назови часть тела, которую стыдно показывать|A body part you’re shy to show', 'Найгірше місце для сексу|Худшее место для секса|The worst place to have sex', 'Що роблять після третьої чарки?|Что делают после третьей рюмки?|What happens after the third shot?',
+  'Назви вид білизни|Назови вид нижнего белья|Name a type of underwear', 'Що шукаєш уранці після вечірки?|Что ищешь утром после вечеринки?|What you look for the morning after', 'Назви коктейль|Назови коктейль|Name a cocktail',
+  'Що є в кожному секс-шопі?|Что есть в каждом секс-шопе?|Something in every sex shop', 'Причина розлучення|Причина развода|A reason for divorce', 'Що пишуть колишній о 3 ночі?|Что пишут бывшей в 3 ночи?|What you text your ex at 3 a.m.',
+  'Назви пошлий фрукт|Назови пошлый фрукт|Name a dirty fruit', 'Як називають чоловіка-бабія?|Как называют мужика-бабника?|A nickname for a womaniser', 'Що найважче приховати від дружини?|Что сложнее всего скрыть от жены?|The hardest thing to hide from your wife',
+  'Найкращі ліки від похмілля|Лучшее средство от похмелья|The best hangover cure'];
+// 🎯 средний ответ для взрослых
+const AVG18 = [['Скільки чарок ти витримаєш до танців на столі?|Сколько рюмок ты выдержишь до танцев на столе?|How many shots before you dance on the table?', 0, 15], ['Скільки в тебе було колишніх?|Сколько у тебя было бывших?|How many exes do you have?', 0, 30],
+  ['Скільки хвилин триває ідеальна прелюдія?|Сколько минут длится идеальная прелюдия?|How many minutes is perfect foreplay?', 0, 60], ['О котрій ти зазвичай повертаєшся з вечірки? (20–30, де 26 = 2 ночі)|Во сколько ты обычно возвращаешься с вечеринки? (20–30, где 26 = 2 ночи)|When do you get home from a party? (20–30, 26 = 2 a.m.)', 20, 30],
+  ['На скільки з 10 ти гарячий?|На сколько из 10 ты горячий?|How hot are you, out of 10?', 0, 10], ['Скільки побачень до першого поцілунку?|Сколько свиданий до первого поцелуя?|How many dates before the first kiss?', 0, 10],
+  ['Скільки років — ідеальна різниця у віці в парі?|Сколько лет — идеальная разница в возрасте в паре?|The ideal age gap in a couple, in years?', 0, 30], ['Скільки разів на тиждень — це норма?|Сколько раз в неделю — это норма?|How many times a week is “normal”?', 0, 21],
+  ['Скільки пляшок пива на одного на шашликах?|Сколько бутылок пива на человека на шашлыках?|Beers per person at a barbecue?', 0, 20], ['Наскільки тобі зараз соромно за вчора від 0 до 10?|Насколько тебе стыдно за вчера от 0 до 10?|How ashamed are you of last night, 0 to 10?', 0, 10]];
+// 🕵️ ещё жёстких вопросов «кто это написал»
+const WHO18_MORE = ['Найдивніше місце, де ти прокидався|Самое странное место, где ты просыпался|The weirdest place you’ve woken up', 'Твоє найгірше побачення одним реченням|Твоё худшее свидание одним предложением|Your worst date in one sentence',
+  'Що ти робив п’яним і досі соромишся?|Что ты делал пьяным и до сих пор стыдишься?|Something you did drunk and still regret', 'Найпошліше слово, яке ти знаєш|Самое пошлое слово, которое ты знаешь|The dirtiest word you know',
+  'Що ти шепочеш на вушко на побаченні?|Что ты шепчешь на ушко на свидании?|What you whisper on a date', 'Твій секретний фетиш (можна вигадати)|Твой секретный фетиш (можно придумать)|Your secret fetish (can be made up)',
+  'Найгірший подарунок від колишньої|Худший подарок от бывшей|The worst gift from an ex', 'Що б ти зробив, якби проснувся в тілі протилежної статі?|Что бы ты сделал, проснувшись в теле противоположного пола?|What you would do if you woke up as the opposite sex',
+  'Найтупіша причина, через яку ти розлучився|Самая тупая причина, по которой ты расстался|The dumbest reason you broke up', 'Що написано на твоїх трусах сьогодні?|Что написано на твоих трусах сегодня?|What your underwear says today',
+  'Твоє правило після третьої чарки|Твоё правило после третьей рюмки|Your rule after the third shot', 'Що ти приховуєш у браузері?|Что ты прячешь в истории браузера?|What’s hiding in your browser history'];
+// 🗳️ «Кто скорее всего», отмазки, фразы, испорченный телефон — ещё жёстче
+const LIKELY18_MORE = {
+  ru: ['Кто скорее всего переспит с кем-то на этом корпоративе?', 'Кто скорее всего хранит голые фото в телефоне?', 'Кто скорее всего танцевал стриптиз за деньги?', 'Кто скорее всего проснётся без штанов и без памяти?', 'Кто скорее всего изменял по пьяни?', 'Кто скорее всего сидит в Тиндере, будучи в отношениях?', 'Кто скорее всего снимет с себя всё на спор?', 'Кто скорее всего напишет бывшей сегодня ночью?', 'Кто скорее всего был в секс-шопе на этой неделе?', 'Кто скорее всего целовался с кем-то из этой комнаты?', 'Кто скорее всего заблюёт такси?', 'Кто скорее всего уснёт в туалете на вечеринке?', 'Кто скорее всего заведёт тайный роман на работе?', 'Кто скорее всего спалится с любовницей из-за сторис?', 'Кто скорее всего громче всех стонет?'],
+  uk: ['Хто найімовірніше пересписть із кимось на цьому корпоративі?', 'Хто найімовірніше зберігає голі фото в телефоні?', 'Хто найімовірніше танцював стриптиз за гроші?', 'Хто найімовірніше прокинеться без штанів і без пам’яті?', 'Хто найімовірніше зраджував по п’яні?', 'Хто найімовірніше сидить у Тіндері, будучи у стосунках?', 'Хто найімовірніше зніме з себе все на спір?', 'Хто найімовірніше напише колишній сьогодні вночі?', 'Хто найімовірніше цілувався з кимось із цієї кімнати?', 'Хто найімовірніше заблює таксі?', 'Хто найімовірніше заведе таємний роман на роботі?', 'Хто найімовірніше найгучніше стогне?'],
+  en: ['Who is most likely to hook up with someone at this party?', 'Who is most likely to have nudes on their phone?', 'Who is most likely to have stripped for money?', 'Who is most likely to wake up with no pants and no memory?', 'Who is most likely to be on Tinder while in a relationship?', 'Who is most likely to get naked on a dare?', 'Who is most likely to text their ex tonight?', 'Who is most likely to have kissed someone in this room?', 'Who is most likely to throw up in a taxi?', 'Who is most likely to moan the loudest?'],
+};
+const EXCUSES18_MORE = {
+  ru: ['Жена нашла в машине чужие стринги.', 'Ты голый в лифте, двери открылись на этаже директора.', 'Ты перепутал чат и отправил интимное фото в рабочий.', 'Тебя видели в секс-шопе с тёщей.', 'Ты проснулся в обнимку со стриптизёром со свадьбы.', 'В твоём браузере нашли историю. Всю.', 'Ты пришёл домой в чужих трусах.', 'Тебя застали, когда ты целовался с манекеном в магазине.'],
+  uk: ['Дружина знайшла в машині чужі стрінги.', 'Ти голий у ліфті, двері відчинилися на поверсі директора.', 'Ти переплутав чат і надіслав інтимне фото в робочий.', 'Тебе бачили в секс-шопі з тещею.', 'Ти прокинувся в обіймах зі стриптизером із весілля.', 'Ти прийшов додому в чужих трусах.'],
+  en: ['Your wife found someone else’s thong in the car.', 'You’re naked in the lift and the doors open on the CEO’s floor.', 'You sent a spicy photo to the work group chat.', 'You were seen in a sex shop with your mother-in-law.', 'You came home wearing someone else’s underwear.'],
+};
+const PHRASES18_MORE = {
+  ru: ['Самое пошлое, что я слышал в постели:…', 'Если бы мой член/грудь умели говорить, они бы сказали:…', 'На первом свидании я обычно…', 'Мой самый стыдный пьяный поступок:…', 'Лучшая фраза для съёма в баре:…', 'Худшее место, где меня застукали:…', 'Если бы я снимал порно, оно называлось бы:…', 'Мой бывший(ая) в постели был(а) как…', 'После пятой рюмки я превращаюсь в…', 'Самое странное, что я гуглил ночью:…'],
+  uk: ['Найпошліше, що я чув у ліжку:…', 'На першому побаченні я зазвичай…', 'Мій найсоромніший п’яний вчинок:…', 'Найкраща фраза для знайомства в барі:…', 'Найгірше місце, де мене застукали:…', 'Якби я знімав порно, воно називалося б:…', 'Після п’ятої чарки я перетворююсь на…'],
+  en: ['The dirtiest thing I’ve heard in bed:…', 'On a first date I usually…', 'My most embarrassing drunk moment:…', 'The best pickup line in a bar:…', 'If I made a porn film, it would be called:…', 'After the fifth shot I turn into…'],
+};
+const TELE18_MORE = {
+  ru: ['Голый начальник на ёлке', 'Тёща в стрингах', 'Свидание в бане пошло не так', 'Стриптизёр перепутал адрес', 'Похмельный Дед Мороз блюёт в мешок', 'Секс-шоп горит', 'Любовник застрял в окне', 'Пьяная свадьба в бассейне', 'Бабушка нашла вибратор', 'Мужик в кружевах на рыбалке'],
+  uk: ['Голий начальник на ялинці', 'Теща в стрінгах', 'Побачення в лазні пішло не так', 'Стриптизер переплутав адресу', 'Коханець застряг у вікні', 'Бабуся знайшла вібратор'],
+  en: ['The naked boss on a Christmas tree', 'Mother-in-law in a thong', 'A sauna date gone wrong', 'The stripper got the wrong address', 'A lover stuck in a window', 'Grandma found a vibrator'],
+};
+const SPY18_MORE = {
+  ru: { 'Секс-шоп': ['наручники', 'плётка', 'смазка', 'вибратор', 'маска', 'латекс', 'кружево', 'чулки', 'презервативы', 'перо'], 'Похмелье': ['рассол', 'аспирин', 'минералка', 'тошнота', 'стыд', 'чужой диван', 'голова', 'холодильник', 'шаурма', 'зарядка'] },
+  uk: { 'Секс-шоп': ['наручники', 'батіг', 'мастило', 'вібратор', 'маска', 'латекс', 'мереживо', 'панчохи', 'презервативи', 'перо'], 'Похмілля': ['розсіл', 'аспірин', 'мінералка', 'нудота', 'сором', 'чужий диван', 'голова', 'холодильник', 'шаурма', 'зарядка'] },
+  en: { 'Sex shop': ['handcuffs', 'whip', 'lube', 'vibrator', 'mask', 'latex', 'lace', 'stockings', 'condoms', 'feather'], 'Hangover': ['pickle juice', 'aspirin', 'sparkling water', 'nausea', 'shame', 'strange sofa', 'headache', 'fridge', 'kebab', 'phone charger'] },
+};
+
+// подключаем всё это к основному 18+
+(() => {
+  for (const l in LINES18_MORE) { LINES18[l] ||= {}; for (const [k, arr] of Object.entries(LINES18_MORE[l])) LINES18[l][k] = (LINES18[l][k] || []).concat(arr); }
+  ADULT_QUESTIONS.push(...ADULT_QUESTIONS_2);
+  WHO_PROMPTS_18.push(...WHO18_MORE);
+  for (const l in LIKELY18_MORE) LIKELY18[l] = (LIKELY18[l] || []).concat(LIKELY18_MORE[l]);
+  for (const l in EXCUSES18_MORE) EXCUSES18[l] = (EXCUSES18[l] || []).concat(EXCUSES18_MORE[l]);
+  for (const l in PHRASES18_MORE) PHRASES18[l] = (PHRASES18[l] || []).concat(PHRASES18_MORE[l]);
+  for (const l in TELE18_MORE) TELE18[l] = (TELE18[l] || []).concat(TELE18_MORE[l]);
+  for (const l in SPY18_MORE) Object.assign(SPY18[l] ||= {}, SPY18_MORE[l]);
+  // взрослые темы для рисования, «совпадения» и «среднего»: при 18+ — половина заданий пошлые
+  const base = { draw: DRAW_WORDS.slice(), match: MATCH_PROMPTS.slice(), avg: AVG_PROMPTS.slice() };
+  const mix = (arr, b, extra) => { const keep = shuffle(b.slice()).slice(0, Math.max(extra.length, Math.round(b.length * .35))); arr.length = 0; arr.push(...extra, ...keep); };
+  const set0 = Adult18.set;
+  Adult18.set = on => {
+    set0(on);
+    if (on) { mix(DRAW_WORDS, base.draw, DRAW18); mix(MATCH_PROMPTS, base.match, MATCH18); mix(AVG_PROMPTS, base.avg, AVG18); }
+    else { for (const [arr, b] of [[DRAW_WORDS, base.draw], [MATCH_PROMPTS, base.match], [AVG_PROMPTS, base.avg]]) { arr.length = 0; arr.push(...b); } }
+  };
+})();
 /* =====================================================================
    НОВЫЕ ИГРЫ (часть 3): 💰 Сколько стоит · 🎯 Средний ответ · 🤝 Совпадение мыслей
    ⚖️ Что из двух · 🕵️ Кто это написал · ✏️ Дорисуй · 🧱 Башня
@@ -7112,10 +7451,10 @@ const Map3D = (() => {
     const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
   }
   const emojiTex = e => canvasTex(128, 128, (x, w) => { x.font = `${w * .78}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, w / 2, w / 2 + 6); });
-  function labelTex(text) {
+  function labelTex(text, bg) {
     return canvasTex(512, 96, (x, w, h) => {
       x.font = 'bold 50px Rubik, system-ui, sans-serif'; const tw = Math.min(w - 20, x.measureText(text).width + 50);
-      x.fillStyle = 'rgba(20,8,45,.82)'; const r = 30, X = (w - tw) / 2; x.beginPath(); x.moveTo(X + r, 12); x.arcTo(X + tw, 12, X + tw, h - 12, r); x.arcTo(X + tw, h - 12, X, h - 12, r); x.arcTo(X, h - 12, X, 12, r); x.arcTo(X, 12, X + tw, 12, r); x.fill();
+      x.fillStyle = bg || 'rgba(20,8,45,.82)'; const r = 30, X = (w - tw) / 2; x.beginPath(); x.moveTo(X + r, 12); x.arcTo(X + tw, 12, X + tw, h - 12, r); x.arcTo(X + tw, h - 12, X, h - 12, r); x.arcTo(X, h - 12, X, 12, r); x.arcTo(X, 12, X + tw, 12, r); x.fill();
       x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, h / 2 + 2, w - 40);
     });
   }
@@ -7596,6 +7935,10 @@ const Map3D = (() => {
       const dir = (pts[Math.min(N - 1, i + 1)].clone().sub(pts[Math.max(0, i - 1)])).normalize();
       if (type === 'boost') g.add(g.userData.special = makeJumpPad(dir));
       else if (type === 'trap') g.add(g.userData.special = makeSpikes());
+      if (type === 'boost' || type === 'trap') {
+        const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(type === 'boost' ? '⬆ +2' : '✖ −2', type === 'boost' ? 'rgba(20,150,70,.92)' : 'rgba(200,30,40,.92)'), depthWrite: false, transparent: true }));
+        tag.scale.set(2.3, .43, 1); tag.position.set(0, 1.25, 0); tag.renderOrder = 5; g.add(tag); g.userData.tag = tag;
+      }
       else if (type === 'start') g.add(g.userData.special = makeStartPad());
       else if (type !== 'fin') addProps(th, g, i);
       if (i % 10 === 0 && i && i !== j.F) { const n = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(String(i)), depthWrite: false, opacity: .8, transparent: true })); n.scale.set(.9, .17, 1); n.position.set(0, .2, .82); g.add(n); }
@@ -7669,7 +8012,7 @@ const Map3D = (() => {
     // монстрики дышат
     for (const tk of Object.values(S.tokens)) {
       if (tk.hidden) continue;
-      tk.sp.scale.set(1.6 * (1 + Math.sin(t * 4 + tk.off.x * 9) * .03), 1.6 * (1 - Math.sin(t * 4 + tk.off.x * 9) * .03), 1);
+      const bs = tk.baseS || 1.6; tk.sp.scale.set(bs * (1 + Math.sin(t * 4 + tk.off.x * 9) * .03), bs * (1 - Math.sin(t * 4 + tk.off.x * 9) * .03), 1);
       tk.sh.position.x = tk.g.position.x; tk.sh.position.z = tk.g.position.z; tk.sh.position.y = S.cells[tk.cell].base.y + .16;
     }
     // лёгкое покачивание камеры
@@ -7698,8 +8041,9 @@ const Map3D = (() => {
     const groups = {};
     for (const [id, c] of Object.entries(pos)) { const tk = S.tokens[id]; if (!tk || tk.hidden) continue; const cc = Math.max(0, Math.min(S.cells.length - 1, c)); (groups[cc] ||= []).push(id); }
     for (const [c, ids] of Object.entries(groups)) ids.forEach((id, i) => {
-      const tk = S.tokens[id], n = ids.length, a = i / n * 6.28 + .6, r = n > 1 ? .38 : 0;
+      const tk = S.tokens[id], n = ids.length, a = i / n * 6.28 + .6, r = n > 1 ? Math.min(.62, .3 + n * .06) : 0;
       tk.off.set(Math.cos(a) * r, 0, Math.sin(a) * r * .7);
+      tk.lab.position.y = 1.95 + (n > 1 ? i * .5 : 0); tk.sp.scale.setScalar(n > 4 ? 1.25 : 1.6); tk.baseS = n > 4 ? 1.25 : 1.6;
       const to = cellPos(+c, tk.off);
       if (opts.instant || tk.cell === +c) { tk.g.position.copy(to); tk.cell = +c; return; }
       const from = tk.g.position.clone(); tk.cell = +c;
@@ -7740,8 +8084,8 @@ const Map3D = (() => {
     tween(1500, p => { tk.g.position.set(from.x, from.y + Math.sin(p * Math.PI * .6) * 1.2 - p * p * S.fallDepth, from.z); tk.sp.material.rotation = p * 8; tk.sp.material.opacity = 1 - p * .7; }, () => { tk.hidden = true; tk.g.visible = false; });
   }
   function hide(id) { const tk = S?.tokens[id]; if (tk) { tk.hidden = true; tk.g.visible = false; tk.sh.visible = false; } }
-  function hop(id) { const tk = S?.tokens[id]; if (!tk) return; const y = tk.g.position.y; tween(700, p => { tk.g.position.y = y + Math.abs(Math.sin(p * Math.PI * 2)) * .9; }); }
-  function win(id) { const tk = S?.tokens[id]; if (!tk) return; const y = tk.g.position.y; tween(60000, p => { tk.g.position.y = y + Math.abs(Math.sin(p * 120)) * .9; tk.sp.material.rotation = Math.sin(p * 60) * .15; }); }
+  function hop(id) { const tk = S?.tokens[id]; if (!tk) return; tween(700, p => { tk.sp.position.y = Math.abs(Math.sin(p * Math.PI * 2)) * .9; }, () => { tk.sp.position.y = 0; }); }
+  function win(id) { const tk = S?.tokens[id]; if (!tk) return; tween(60000, p => { tk.sp.position.y = Math.abs(Math.sin(p * 120)) * .9; tk.sp.material.rotation = Math.sin(p * 60) * .15; }); }
   function shield(id) {
     const tk = S?.tokens[id]; if (!tk) return;
     const b = new THREE.Mesh(new THREE.SphereGeometry(.85, 24, 16), new THREE.MeshBasicMaterial({ color: 0x7cd5ff, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -7956,6 +8300,8 @@ function startHost() {
     for (const id of active) {
       const rank = sorted2.indexOf(P2(id)), rs = n > 1 ? 2 + 3 * (n - 1 - rank) / (n - 1) : 3.5, ps = maxP2 > 0 ? 1 + 4 * P2(id) / maxP2 : 1;
       j.lastSteps[id] = Math.max(1, Math.round((rs + ps) / 2)) + (room.players.get(id)?.power === 'speed' ? 1 : 0); // ⚡ спидстер +1
+      if (j.frozen?.[id]) { j.lastSteps[id] = Math.floor(j.lastSteps[id] / 2); delete j.frozen[id]; } // 🥶 заморозка
+      if (j.glue?.[id]) j.lastSteps[id] = Math.max(0, j.lastSteps[id] - 1); // 🧴 клей
     }
     room.ranking = [...room.players.values()].filter(p => p.id in j.pos || byId.has(p.id)).map(p => {
       const r = byId.get(p.id), add = Math.max(0, Math.round(r?.points || 0)) + (bonus[p.id] || 0);
@@ -8018,16 +8364,42 @@ function startHost() {
           if (x.power === 'shield') { if (j.prot?.[X] === x.by) delete j.prot[X]; }
           if (x.power === 'magnet') j.pos[X] = x.undo?.from ?? j.pos[X];
           if (x.power === 'teleport') { j.pos[x.by] = x.undo?.a ?? j.pos[x.by]; j.pos[X] = x.undo?.b ?? j.pos[X]; }
+          if (x.power === 'prank') {
+            for (const [id, f] of Object.entries(x.undo?.froms || {})) j.pos[id] = f;
+            if (x.card === 'freeze') delete j.frozen?.[x.tgt]; if (x.card === 'glue') delete j.glue?.[x.tgt]; if (x.card === 'mirror') delete j.mirror?.[x.by];
+            if (x.card === 'swapcard' && x.stolen) { j.pranks[x.tgt] = x.stolen; delete j.pranks[x.by]; }
+          }
           u.ev = { k: 'pwCancelUse', a: u.by, b: x.by, pos: snap(), jump: true, unshield: x.power === 'shield' ? X : null };
         }
       } else if (alive(T)) { j.pos[T] = Math.max(0, j.stepFrom?.[T] ?? j.pos[T]); j.lastSteps[T] = 0; u.ev = { k: 'pwCancelMove', a: u.by, b: T, pos: snap() }; }
     }
+    if (u.prank && alive(u.by)) applyPrank(j, u, snap, alive);
     j.liveN = (j.liveN || 0) + 1; if (u.ev) u.ev.n = j.liveN;
+  }
+  function applyPrank(j, u, snap, alive) {
+    const by = u.by; let T = u.target, k = null;
+    if (T && j.mirror?.[T]) { delete j.mirror[T]; u.mirrorOf = T; T = by; } // 🪞 отлетело обратно
+    u.tgt = T; const froms = {}, mv = (id, d) => { if (!alive(id)) return; if (!(id in froms)) froms[id] = j.pos[id]; j.pos[id] = Math.max(0, j.pos[id] + d); };
+    if (u.card === 'banana' && alive(T)) { mv(T, -1); k = 'prBanana'; }
+    if (u.card === 'bomb' && alive(T)) { const c = j.pos[T]; mv(T, -2); for (const id of Object.keys(j.pos)) if (id !== T && alive(id) && j.pos[id] === c) mv(id, -1); k = 'prBomb'; }
+    if (u.card === 'freeze' && alive(T)) { (j.frozen ||= {})[T] = by; k = 'prFreeze'; }
+    if (u.card === 'glue' && alive(T)) { (j.glue ||= {})[T] = by; k = 'prGlue'; }
+    if (u.card === 'swapcard' && alive(T)) { if (j.pranks?.[T] && T !== by) { u.stolen = j.pranks[T]; j.pranks[by] = u.stolen; delete j.pranks[T]; } k = 'prSwap'; }
+    if (u.card === 'tornado') { const c = j.pos[by]; for (const id of Object.keys(j.pos)) if (id !== by && alive(id) && Math.abs(j.pos[id] - c) <= 2) mv(id, -1); k = 'prTornado'; }
+    if (u.card === 'mirror') { (j.mirror ||= {})[by] = 1; k = 'prSecret'; }
+    u.undo = { froms };
+    if (k) u.ev = { k: u.mirrorOf ? 'prMirror' : k, a: by, b: T, pos: snap(), jump: Object.keys(froms).length > 0 };
   }
   const MAGNET_R = 6;
   const pwOf = id => room.players.get(id)?.power;
   // у кого есть «ручная» способность, которую можно применить сейчас
-  const activeHolders = j => Object.keys(j.pos).filter(id => { const q = room.players.get(id); return q?.online && !j.out[id] && ['player', 'self'].includes(POWERS[q.power]?.target) && (j.uses[id] || 0) > 0; });
+  const hasPower = (j, id) => ['player', 'self'].includes(POWERS[room.players.get(id)?.power]?.target) && (j.uses[id] || 0) > 0;
+  const activeHolders = j => Object.keys(j.pos).filter(id => { const q = room.players.get(id); return q?.online && !j.out[id] && (hasPower(j, id) || j.pranks?.[id]); });
+  // 🃏 раздача подлянок: на первой карте и дальше каждые 2 раунда — тем, у кого рука пустая
+  function dealPranks(j) {
+    if (j.secret || j.k % 2) return; j.pranks ||= {};
+    for (const id of Object.keys(j.pos)) if (!j.out[id] && !j.pranks[id]) j.pranks[id] = PRANK_IDS[Math.random() * PRANK_IDS.length | 0];
+  }
   // шаги + бонусные клетки (общая часть)
   function doSteps(j) {
     const before = { ...j.pos }; j.stepFrom = before;
@@ -8036,9 +8408,11 @@ function startHost() {
     if (!j.secret) for (const id of Object.keys(j.lastSteps)) {
       if (j.out[id] || !(id in j.pos)) continue;
       const c = j.pos[id], type = j.cells?.[c];
-      if (type === 'boost') { j.pos[id] = c + (pwOf(id) === 'lucky' ? 4 : 2); effects.push({ id, type, to: j.pos[id] }); }
+      if (type === 'boost' && j.glue?.[id]) effects.push({ id, type: 'glue', to: c });
+      else if (type === 'boost') { j.pos[id] = c + (pwOf(id) === 'lucky' ? 4 : 2); effects.push({ id, type, to: j.pos[id] }); }
       if (type === 'trap') { if (pwOf(id) === 'lucky') effects.push({ id, type: 'lucky', to: c }); else { j.pos[id] = Math.max(0, c - 2); effects.push({ id, type, to: j.pos[id] }); } }
     }
+    j.glue = {};
     return { before, mid, effects };
   }
   // 1) карта: все шагают → 2) окно способностей → 3) «Отмена» → 4) применяем, пропасть, падения
@@ -8053,7 +8427,7 @@ function startHost() {
     broadcastPhase();
   }
   function openPowers() {
-    const j = J();
+    const j = J(); dealPranks(j);
     if (!activeHolders(j).length) return afterPowers();
     j.win = { open: true, list: [], stage: 'main', skip: {}, openedAt: Date.now() }; j.mapStage = 'powers';
     room.endsAt = Date.now() + 25000; broadcastPhase(); Voice.say('powerTime', {}, { urgent: true });
@@ -8068,7 +8442,8 @@ function startHost() {
   }
   function powerDecided(j) {
     const ids = j.win.stage === 'cancel' ? cancelHolders(j) : activeHolders(j);
-    if (ids.every(id => j.win.list.some(u => u.by === id) || j.win.skip?.[id])) room.endsAt = Math.min(room.endsAt, Date.now() + 1200);
+    const done = id => j.win.skip?.[id] || (j.win.stage === 'cancel' ? j.win.list.some(u => u.by === id && !u.prank) : (!hasPower(j, id) || j.win.list.some(u => u.by === id && !u.prank)) && !j.pranks?.[id]);
+    if (ids.every(done)) room.endsAt = Math.min(room.endsAt, Date.now() + 1200);
   }
   function finishMap(steps) {
     const j = J(), secret = !!j.secret;
@@ -8223,10 +8598,22 @@ function startHost() {
     return {};
   }
   const cancelHolders = j => Object.keys(j.pos).filter(id => { const q = room.players.get(id); return q?.online && q.power === 'cancel' && !j.out[id] && (j.uses[id] || 0) > 0; });
+  function usePrank(p, d) {
+    const j = J(), card = j?.pranks?.[p.id], P = PRANKS[card];
+    if (!j || room.phase !== 'map' || !j.win?.open || j.win.stage === 'cancel' || !P || j.out[p.id]) return { error: t('powersOff') };
+    const u = { id: rid(), by: p.id, power: 'prank', prank: true, card, e: card === 'mirror' ? '🃏' : P.e };
+    if (P.target === 'player') { if (!d.target || d.target === p.id || !(d.target in j.pos) || j.out[d.target]) return { error: t('noTargets') }; u.target = d.target; }
+    delete j.pranks[p.id]; j.win.list.push(u); applyOne(j, u);
+    j.win.skip = {}; room.endsAt = Math.min(Math.max(room.endsAt, Date.now() + 8000), (j.win.openedAt || Date.now()) + 50000);
+    powerDecided(j); broadcastPhase();
+    if (card !== 'mirror') setTimeout(() => (u.target ? Voice.say('powerUsed', { a: nickOf(p.id), b: nickOf(u.tgt || u.target) }, { urgent: true }) : Voice.say('power', {}, { urgent: true })), 200);
+    return { ok: true };
+  }
   function usePower(p, d) {
+    if (d?.prank) return usePrank(p, d);
     const j = J(), P = POWERS[p.power];
     if (!j || room.phase !== 'map' || !j.win?.open || !P?.target) return { error: t('powersOff') };
-    if (j.out[p.id] || (j.uses[p.id] || 0) <= 0 || j.win.list.some(u => u.by === p.id)) return { error: t('powersOff') };
+    if (j.out[p.id] || (j.uses[p.id] || 0) <= 0 || j.win.list.some(u => u.by === p.id && !u.prank)) return { error: t('powersOff') };
     // «Отмена» всегда ходит последней: в общей очереди её нельзя, в её очереди — только её
     if (p.power === 'cancel' && j.win.stage !== 'cancel') return { error: t('cancelWait') };
     if (p.power !== 'cancel' && j.win.stage === 'cancel') return { error: t('powersOff') };
@@ -8438,6 +8825,7 @@ function startHost() {
     const def = Games[j.secret || j.order[j.k]];
     $('#resTitle').textContent = `${def.emoji} ${t('resultsTitle')}: ${gtx(def, 'name')}`;
     const box = $('#resList'); box.innerHTML = '';
+    box.classList.toggle('many', ranking.length > 5); box.classList.toggle('lots', ranking.length > 8);
     let place = 0;
     ranking.forEach((r, i) => {
       const row = document.createElement('div');
@@ -8459,13 +8847,14 @@ function startHost() {
   const nickOf = id => room.players.get(id)?.nick || '?';
   function powerText(u, j) {
     if (u.power === 'cancel') { const x = u.use && j.win.list.find(q => q.id === u.use); return x ? t('pwCancelUse', { a: nickOf(u.by), b: nickOf(x.by) }) : t('pwCancelMove', { a: nickOf(u.by), b: nickOf(u.target) }); }
+    if (u.prank) return u.ev ? t(u.ev.k, { a: nickOf(u.ev.a), b: nickOf(u.ev.b) }) : '';
     const k = { teleport: 'pwTeleport', magnet: 'pwMagnet', thief: 'pwThief', double: 'pwDouble', shield: 'pwShieldGive' }[u.power];
     return t(k, { a: nickOf(u.by), b: nickOf(u.target) });
   }
   let pwClock = null;
   function renderPowerLog(j) {
     let el = $('#powerLog'); if (!el) { el = document.createElement('div'); el.id = 'powerLog'; el.className = 'power-log'; }
-    const host = room.phase === 'map' ? $('#h-map') : $('#h-results'); if (el.parentNode !== host) host.append(el);
+    const host = room.phase === 'map' ? $('#board') : $('#h-results'); if (el.parentNode !== host) host.append(el);
     clearInterval(pwClock);
     if (!j?.win?.open) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
@@ -8507,6 +8896,49 @@ function startHost() {
     }
   }
   // адаптер: настоящая 3D-карта (Three.js) или запасная 2D, если WebGL недоступен
+  // 📊 ленточная схема гонки: у каждого своя дорожка — сразу видно, кто где, где трамплины, шипы и пропасть
+  const Track = (() => {
+    let T = null; const imgs = {};
+    const img = id => { if (imgs[id]) return imgs[id]; const p = room.players.get(id); const im = new Image(); if (p) im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Monsters.monsterSVG(p.monster, 64)); im.onload = () => draw(); return imgs[id] = im; };
+    function build(j) { T = { pos: { ...j.pos }, void: j.voidPos || 0, dg: [0, 0], order: Object.keys(j.pos).sort((a, b) => j.pos[b] - j.pos[a]), out: new Set(Object.keys(j.out || {}).filter(id => j.out[id])) }; draw(); }
+    function draw() {
+      const cv = $('#track'), j = J(); if (!cv || !T || !j || !cv.isConnected) return;
+      const ids = T.order.filter(id => room.players.get(id)), L = ids.length, lane = L > 7 ? 24 : 30, head = 30, H = head + L * lane + 8;
+      const W = Math.max(600, cv.clientWidth || 1200), dpr = Math.min(2, devicePixelRatio || 1);
+      cv.style.height = H + 'px'; if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+      const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+      const alive = ids.filter(id => !T.out.has(id)), lo = Math.max(0, Math.min(T.void - 1, Math.min(...(alive.length ? alive : ids).map(id => T.pos[id] ?? 0)) - 1)), far = Math.max(...ids.map(id => T.pos[id] ?? 0)), hi = Math.min(j.F, Math.max(lo + 32, far + 14)), cut = hi < j.F, n = hi - lo + 1 + (cut ? 1 : 0), X0 = 150, cw = (W - X0 - 14) / n;
+      const cx = i => X0 + (i - lo + .5) * cw;
+      x.font = '700 13px Rubik, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      for (let i = lo; i <= hi; i++) {
+        const type = j.cells?.[i], gone = i < T.void, dg = !gone && i >= T.dg[0] && i < T.dg[1], X = X0 + (i - lo) * cw;
+        x.fillStyle = gone ? 'rgba(150,20,10,.55)' : dg ? 'rgba(255,140,0,.28)' : type === 'boost' ? 'rgba(40,200,110,.22)' : type === 'trap' ? 'rgba(255,60,70,.24)' : i === j.F ? 'rgba(255,210,63,.25)' : (i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.08)');
+        x.fillRect(X + .5, 4, cw - 1, H - 8);
+        const ic = gone ? '🔥' : i === j.F ? '🏁' : type === 'boost' ? '⬆' : type === 'trap' ? '✖' : i % 5 === 0 ? String(i) : '';
+        if (ic && (cw > 13 || gone === false)) { x.fillStyle = type === 'boost' ? '#5dffa0' : type === 'trap' ? '#ff6b6b' : '#cfc6ff'; x.font = `800 ${Math.min(16, cw * .8)}px Rubik, sans-serif`; x.fillText(ic, cx(i), head / 2 + 2); }
+      }
+      if (cut) { x.fillStyle = 'rgba(255,210,63,.25)'; x.fillRect(X0 + (hi - lo + 1) * cw + .5, 4, cw - 1, H - 8); x.fillStyle = '#ffd23f'; x.font = `800 ${Math.min(14, cw * .7)}px Rubik, sans-serif`; x.fillText('🏁' + j.F, X0 + (hi - lo + 1.5) * cw, head / 2 + 2); }
+      x.font = '700 14px Rubik, sans-serif';
+      ids.forEach((id, k) => {
+        const y = head + k * lane + lane / 2, p = room.players.get(id), out = T.out.has(id), c = Math.max(lo, Math.min(hi, T.pos[id] ?? 0));
+        x.globalAlpha = out ? .35 : 1;
+        x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText((out ? '💀 ' : '') + (p.nick || '?').slice(0, 14), 12, y + 1);
+        x.strokeStyle = 'rgba(255,255,255,.18)'; x.lineWidth = 2; x.beginPath(); x.moveTo(X0, y); x.lineTo(W - 14, y); x.stroke();
+        x.strokeStyle = `hsl(${(k * 47) % 360},90%,65%)`; x.lineWidth = 4; x.beginPath(); x.moveTo(X0, y); x.lineTo(cx(c), y); x.stroke();
+        const s = lane + 6, im = img(id); if (im.complete && im.naturalWidth) x.drawImage(im, cx(c) - s / 2, y - s / 2 - 2, s, s); else { x.fillStyle = '#fff'; x.beginPath(); x.arc(cx(c), y, 8, 0, 7); x.fill(); }
+        x.textAlign = 'right'; x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '700 12px Rubik, sans-serif'; x.fillText(String(T.pos[id] ?? 0), X0 - 6, y + 1); x.font = '700 14px Rubik, sans-serif';
+        x.globalAlpha = 1;
+      });
+    }
+    addEventListener('resize', () => draw());
+    return {
+      build, draw,
+      place(pos) { if (!T) return; for (const id in pos) T.pos[id] = pos[id]; draw(); },
+      void(v) { if (T) { T.void = Math.max(T.void, v); draw(); } },
+      danger(a, b) { if (T) { T.dg = [a, b]; draw(); } },
+      out(id) { if (T) { T.out.add(id); draw(); } },
+    };
+  })();
   const B = {
     build(j) {
       const board = $('#board'); board.innerHTML = '';
@@ -8515,9 +8947,11 @@ function startHost() {
       board3d = Map3D.supported() && !params.has('flat');
       if (board3d) { const pl = {}; for (const id of Object.keys(j.pos)) { const p = room.players.get(id); if (p) pl[id] = p; } Map3D.build(board, j, pl); }
       else buildBoard2D(j);
+      Track.build(j);
     },
     place(pos, instant) {
       const vis = {}; for (const [id, c] of Object.entries(pos)) vis[id] = Math.min(J().F, Math.max(0, c));
+      Track.place(vis);
       if (board3d) return Map3D.place(vis, { instant });
       const groups = {}; for (const [id, c] of Object.entries(vis)) (groups[c] ||= []).push(id);
       for (const [c, ids] of Object.entries(groups)) ids.forEach((id, i) => {
@@ -8526,10 +8960,10 @@ function startHost() {
         tk.el.style.left = (p.x - tk.size / 2 + Math.cos(a) * r) + 'px'; tk.el.style.top = (p.y - tk.size * 0.85 + Math.sin(a) * r) + 'px'; tk.el.style.zIndex = 5 + Math.round(p.y);
       });
     },
-    void(v, animate) { if (board3d) return Map3D.setVoid(v, animate); layout.cells.forEach((c, i) => c.classList.toggle('gone', i < v)); },
-    danger(a, b) { if (board3d) return Map3D.setDanger(a, b); layout.cells.forEach((c, i) => c.classList.toggle('danger', i >= a && i < b)); },
-    fall(id) { if (board3d) return Map3D.fall(id); layout.toks[id]?.el.classList.add('falling'); },
-    hide(id) { if (board3d) return Map3D.hide(id); layout.toks[id]?.el.classList.add('out'); },
+    void(v, animate) { Track.void(v); if (board3d) return Map3D.setVoid(v, animate); layout.cells.forEach((c, i) => c.classList.toggle('gone', i < v)); },
+    danger(a, b) { Track.danger(a, b); if (board3d) return Map3D.setDanger(a, b); layout.cells.forEach((c, i) => c.classList.toggle('danger', i >= a && i < b)); },
+    fall(id) { Track.out(id); if (board3d) return Map3D.fall(id); layout.toks[id]?.el.classList.add('falling'); },
+    hide(id) { Track.out(id); if (board3d) return Map3D.hide(id); layout.toks[id]?.el.classList.add('out'); },
     win(id) { if (board3d) return Map3D.win(id); layout.toks[id]?.el.classList.add('win'); },
     fx(id) { if (board3d) return Map3D.hop(id); const tk = layout.toks[id]?.el; if (tk) { tk.classList.remove('fx'); void tk.offsetWidth; tk.classList.add('fx'); } },
     shield(id) { if (board3d) return Map3D.shield(id); this.fx(id); },
@@ -8542,7 +8976,7 @@ function startHost() {
       const p = room.players.get(id); if (!p) return '';
       const danger = !j.out[id] && !j.winner && j.pos[id] < (j.nextVoid || 0);
       return `<div class="st-row ${j.out[id] ? 'out' : ''} ${danger ? 'risk' : ''}"><span class="st-n">${j.winner === id ? '🏆' : j.out[id] ? '💀' : i + 1}</span>${Monsters.monsterSVG(p.monster, 38)}<span class="nm">${POWERS[p.power]?.e || ''} ${esc(p.nick)}${j.prot?.[id] ? ' 🛡️' : ''}${p.power === 'shield' && j.selfShield?.[id] ? '<small title="own"> (🛡️)</small>' : ''}</span>
-        ${danger ? `<span class="dg">🔥</span>` : ''}<span class="p">${Math.min(j.pos[id], j.F)}</span></div>`;
+        ${danger ? `<span class="dg">🔥</span>` : ''}${j.frozen?.[id] ? '🥶' : ''}${j.glue?.[id] ? '🧴' : ''}<span class="p">${Math.min(j.pos[id], j.F)}</span></div>`;
     }).join('') + `<div class="st-foot">🏁 ${esc(t('finish'))}: ${j.F} · 🔥 ${j.voidPos}</div>`;
   }
   function fallSeq(m, j) {
@@ -8592,7 +9026,7 @@ function startHost() {
   function renderMap(j, animate) {
     showScreen('map'); renderPowerLog(j); liveMap = j.lastMap?.id; liveShown = j.liveN || 0;
     requestAnimationFrame(() => {
-      B.build(j);
+      B.build(j); renderPowerLog(j);
       const m = j.lastMap;
       renderStandings();
       const pend = m?.cand || [];
@@ -8618,7 +9052,7 @@ function startHost() {
         cur[ef.id] = ef.to; B.place(cur); B.fx(ef.id);
         Sound.sfx(ef.type === 'trap' ? 'down' : 'up'); if (ef.type === 'boost' || ef.type === 'trap') Voice.say(ef.type, { nick: nickOf(ef.id) });
         if (ef.type === 'shield') { B.shield(ef.id); Voice.say('selfSave', { nick: nickOf(ef.id) }, { urgent: true }); }
-        banner(ef.type === 'lucky' ? esc(t('pwLucky', { a: nickOf(ef.id) })) : ef.type === 'shield' ? esc(t('pwShield', { a: nickOf(ef.id) })) : esc(t(ef.type, { nick: nickOf(ef.id) })));
+        banner(ef.type === 'glue' ? esc(t('prGlueHit', { a: nickOf(ef.id) })) : ef.type === 'lucky' ? esc(t('pwLucky', { a: nickOf(ef.id) })) : ef.type === 'shield' ? esc(t('pwShield', { a: nickOf(ef.id) })) : esc(t(ef.type, { nick: nickOf(ef.id) })));
       }]);
       if (m.part === 1) { seq.push([400, () => { renderStandings(); }]); runSeq(seq); return; }
       if (m.voidAfter > m.voidBefore) {
@@ -8923,7 +9357,40 @@ function startPhone() {
     return j.ready?.[me.id] ? `<div class="ready-done">✅ ${esc(t('readyWait', { n, m: on.length }))}</div>` : `<button class="ready-btn" id="readyBtn">${esc(t('readyBtn'))}</button><div class="status">${esc(t('readyCount', { n, m: on.length }))}</div>`;
   }
   function bindReady() { const b = $('#readyBtn'); if (b) b.onclick = async () => { b.disabled = true; navigator.vibrate?.(30); const r = await request('ready', {}); if (r?.error) { b.disabled = false; toast(r.error); } }; }
-  AutoFit.watch($('#p-gameRoot'), { min: .7, skipIfInput: true, cheap: true });
+  // 📐 всё должно влезать в экран любого телефона: меряем настоящую высоту содержимого и уменьшаем блок целиком
+  const PhoneFit = (() => {
+    function fitBox(box) {
+      if (!box || !box.isConnected || !box.getClientRects().length || box.dataset.fit === 'no' || box.querySelector('.tw-cv')) return;
+      const ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName) && box.contains(ae)) return; // открыта клавиатура
+      const s = box.style, W = innerWidth, H = Math.round(visualViewport?.height || innerHeight);
+      s.transform = ''; s.width = ''; s.height = ''; s.minHeight = ''; s.right = ''; s.bottom = '';
+      const pos = getComputedStyle(box).position, abs = pos === 'absolute' || pos === 'fixed';
+      let need;
+      if (abs) { s.bottom = 'auto'; s.height = 'auto'; need = box.scrollHeight; s.bottom = ''; s.height = ''; }
+      else { s.minHeight = '0'; need = box.scrollHeight; s.minHeight = ''; }
+      const z0 = Math.min(1, (H - 4) / Math.max(1, need), W / Math.max(1, box.scrollWidth));
+      if (z0 > .985) return;
+      const z = Math.max(.58, z0);
+      s.transformOrigin = '0 0'; s.transform = `scale(${z.toFixed(3)})`; s.width = (W / z) + 'px';
+      if (abs) { s.height = (H / z) + 'px'; s.right = 'auto'; s.bottom = 'auto'; } else s.minHeight = (H / z) + 'px';
+    }
+    function watch(root, pick) {
+      let t1 = 0, t2 = 0; const run = () => { clearTimeout(t1); clearTimeout(t2); t1 = setTimeout(() => fitBox(pick()), 90); t2 = setTimeout(() => fitBox(pick()), 700); };
+      new MutationObserver(run).observe(root, { childList: true, subtree: true, characterData: true });
+      addEventListener('resize', run); visualViewport?.addEventListener('resize', run); addEventListener('orientationchange', run);
+      document.fonts?.ready?.then(run);
+    }
+    return { watch, fitBox };
+  })();
+  PhoneFit.watch($('#p-gameRoot'), () => $('#p-gameRoot').firstElementChild);
+  PhoneFit.watch($('#p-info'), () => $('#p-info'));
+  // 🤏 случайный зум двумя пальцами и двойным тапом — запрещаем; если зум всё-таки случился, сбрасываем
+  document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  visualViewport?.addEventListener('resize', () => {
+    if ((visualViewport.scale || 1) > 1.02) { const vm = document.querySelector('meta[name=viewport]'); if (vm) { const c = vm.content; vm.content = c.replace('maximum-scale=1', 'maximum-scale=1.01'); setTimeout(() => { vm.content = c; }, 60); } }
+  });
   function applyPhase(ph, force) {
     if (!joined) return;
     lastPhase = ph;
@@ -8984,7 +9451,33 @@ function startPhone() {
 
   /* ---------------- суперспособность после игры ---------------- */
   let pwMode = null;
+  // 🃏 подлянка — отдельной карточкой под суперспособностью
+  let prMode = false;
+  function renderPrank(ph) {
+    const box0 = $('#pwPanel'); if (!box0) return;
+    let box = $('#prPanel'); if (!box) { box = document.createElement('div'); box.id = 'prPanel'; box0.after(box); }
+    const j = ph.j, card = j?.pranks?.[me.id], P = PRANKS[card];
+    if (ph.phase !== 'map' || !j?.win?.open || j.win.stage === 'cancel' || !P || j.out?.[me.id] || j.win.skip?.[me.id]) { box.innerHTML = ''; prMode = false; return; }
+    const nick = id => players.find(x => x.id === id)?.nick || '?';
+    let html = `<div class="pw-box prank"><div class="pc-e">${P.e}</div><b>${esc(t('prTitle', { n: prankName(lang, card) }))}</b><div class="status">${esc(prankDesc(lang, card))}</div>`;
+    const mine = players.find(x => x.id === me.id), PP = POWERS[mine?.power];
+    const powerBusy = PP && ['player', 'self'].includes(PP.target) && (j.uses?.[me.id] || 0) > 0 && !j.win.list.some(u => u.by === me.id && !u.prank);
+    if (!prMode) html += `<button class="btn wide pr-use" id="prUse">${esc(t('prUse', { e: P.e }))}</button>` + (powerBusy ? '' : `<button class="btn ghost wide" id="prSkip">${esc(t('skip'))}</button>`);
+    else {
+      const others = Object.keys(j.pos).filter(id => id !== me.id && !j.out[id]).sort((a, b) => j.pos[b] - j.pos[a]);
+      const opts = P.target === 'self' ? [{ label: t('confirm'), d: { prank: 1 } }] : others.map(id => ({ label: `${P.e} ${nick(id)} · 🚩${j.pos[id]}`, d: { prank: 1, target: id } }));
+      html += `<div class="status">${esc(t('prWho'))}</div>` + opts.map((o, i) => `<button class="btn ghost wide pr-opt" data-i="${i}">${esc(o.label)}</button>`).join('') + `<button class="btn ghost" id="prBack">${esc(t('back'))}</button>`;
+      box.innerHTML = html + '</div>';
+      box.querySelectorAll('.pr-opt').forEach(b => b.onclick = async () => { const r = await request('power', opts[+b.dataset.i].d); prMode = false; if (r.error) toast(r.error); else { navigator.vibrate?.([40, 40, 80]); toast(t('prDone')); } });
+      $('#prBack').onclick = () => { prMode = false; renderPrank(lastPhase); };
+      return;
+    }
+    box.innerHTML = html + '</div>';
+    const u = $('#prUse'); if (u) u.onclick = () => { prMode = true; renderPrank(lastPhase); };
+    const sk = $('#prSkip'); if (sk) sk.onclick = async () => { sk.disabled = true; await request('powerSkip', {}); };
+  }
   function renderPowerPanel(ph) {
+    try { renderPrank(ph); } catch (e) { console.error(e); }
     const box = $('#pwPanel'); if (!box) return;
     const j = ph.j, mine = players.find(x => x.id === me.id), P = POWERS[mine?.power];
     if (ph.phase !== 'map' || !j?.win?.open || !mine || j.out[me.id]) { box.innerHTML = ''; return; }
@@ -9011,7 +9504,7 @@ function startPhone() {
         if (P.target === 'player') opts = others.filter(id => mine.power !== 'teleport' || (j.pos[id] < j.F - 4 && j.pos[me.id] < j.F - 4)).filter(id => mine.power !== 'thief' || (j.lastSteps[id] || 0) > 0).filter(id => mine.power !== 'magnet' || (j.pos[id] !== j.pos[me.id] && Math.abs(j.pos[id] - j.pos[me.id]) <= 6))
           .filter(id => mine.power !== 'shield' || !j.prot?.[id]).map(id => ({ label: `${mine.power === 'shield' ? '🛡️ ' : ''}${nick(id)} · 🚩${j.pos[id]}${mine.power === 'teleport' || mine.power === 'magnet' ? ' (' + t('youAt', { p: j.pos[me.id] }) + ')' : ''}${mine.power === 'thief' ? ' · +' + j.lastSteps[id] : ''}`, d: { target: id } }));
         if (P.target === 'cancel') {
-          opts = j.win.list.filter(u => u.power !== 'cancel' && u.by !== me.id && !u.canceled && u.ev).map(u => ({ label: t('cancelUse', { txt: POWERS[u.power].e + ' ' + nick(u.by) }), d: { use: u.id } }))
+          opts = j.win.list.filter(u => u.power !== 'cancel' && u.by !== me.id && !u.canceled && u.ev).map(u => ({ label: t('cancelUse', { txt: (u.e || POWERS[u.power]?.e || '✨') + ' ' + nick(u.by) }), d: { use: u.id } }))
             .concat(others.filter(id => (j.lastSteps[id] || 0) > 0).sort((a, b) => j.lastSteps[b] - j.lastSteps[a]).map(id => ({ label: t('cancelMove', { nick: nick(id), n: j.lastSteps[id] }), d: { target: id } })));
         }
         html += `<div class="status">${esc(t('pickTarget'))}</div>` + (opts.length ? opts.map((o, i) => `<button class="btn ghost wide pw-opt" data-i="${i}">${esc(o.label)}</button>`).join('') : `<div class="status">${esc(t('noTargets'))}</div>`) + `<button class="btn ghost" id="pwBack">${esc(t('back'))}</button>`;
